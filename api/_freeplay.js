@@ -1,6 +1,7 @@
 export const FREEPLAY_QUESTIONS = [
   {
     id: 0,
+    topic: "Sports",
     prompt: "How many inches long is a regulation NBA basketball court?",
     unit: "inches",
     answer: 1128,
@@ -8,6 +9,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 1,
+    topic: "Sports",
     prompt: "How many dimples are on a Titleist Pro V1 golf ball?",
     unit: "dimples",
     answer: 388,
@@ -15,6 +17,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 2,
+    topic: "Pop Culture",
     prompt: "How many total words are in all 7 Harry Potter books combined?",
     unit: "words",
     answer: 1084170,
@@ -22,6 +25,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 3,
+    topic: "History & Structures",
     prompt: "How many steps does it take to climb the Eiffel Tower from the ground to the top?",
     unit: "steps",
     answer: 1665,
@@ -29,6 +33,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 4,
+    topic: "Sports",
     prompt: "What is the official seating capacity of Madison Square Garden for an NBA game?",
     unit: "seats",
     answer: 19812,
@@ -36,6 +41,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 5,
+    topic: "History & Structures",
     prompt: "How many windows are on the Empire State Building?",
     unit: "windows",
     answer: 6514,
@@ -43,6 +49,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 6,
+    topic: "Pop Culture",
     prompt: "About how much did a 30-second commercial cost during Super Bowl LX (2026)?",
     unit: "dollars",
     answer: 8000000,
@@ -50,6 +57,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 7,
+    topic: "Food & Everyday",
     prompt: "On average, how many sesame seeds are on a McDonald's Big Mac bun?",
     unit: "seeds",
     answer: 388,
@@ -57,6 +65,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 8,
+    topic: "Pop Culture",
     prompt: "How many feet tall are the letters of the Hollywood Sign?",
     unit: "feet",
     answer: 45,
@@ -64,6 +73,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 9,
+    topic: "History & Structures",
     prompt: "How many elevators are inside the Burj Khalifa?",
     unit: "elevators",
     answer: 57,
@@ -71,6 +81,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 10,
+    topic: "Sports",
     prompt: "How tall is the NHL Stanley Cup trophy?",
     unit: "inches",
     answer: 35,
@@ -78,6 +89,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 11,
+    topic: "Sports",
     prompt: "How many yards of wool yarn are wound inside a single official MLB baseball?",
     unit: "yards",
     answer: 369,
@@ -85,6 +97,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 12,
+    topic: "Pop Culture",
     prompt: "How many minutes long is the movie The Godfather (1972)?",
     unit: "minutes",
     answer: 175,
@@ -92,6 +105,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 13,
+    topic: "History & Structures",
     prompt: "How many stairs are inside the Washington Monument from bottom to top?",
     unit: "stairs",
     answer: 897,
@@ -99,6 +113,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 14,
+    topic: "Food & Everyday",
     prompt: "Roughly how many Starbucks stores are in the United States?",
     unit: "stores",
     answer: 16850,
@@ -106,6 +121,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 15,
+    topic: "History & Structures",
     prompt: "How many ceramic tiles cover the roof shells of the Sydney Opera House?",
     unit: "tiles",
     answer: 1056006,
@@ -113,6 +129,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 16,
+    topic: "Science & Space",
     prompt: "If you laid out every blood vessel in an adult human body end to end, how many miles long would it be?",
     unit: "miles",
     answer: 60000,
@@ -120,6 +137,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 17,
+    topic: "Science & Space",
     prompt: "About how many taste buds does the average adult human have?",
     unit: "taste buds",
     answer: 10000,
@@ -127,6 +145,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 18,
+    topic: "Science & Space",
     prompt: "About how much does an average puffy white cumulus cloud weigh?",
     unit: "pounds",
     answer: 1100000,
@@ -134,6 +153,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 19,
+    topic: "Geography",
     prompt: "How many miles long is the Trans-Siberian Railway?",
     unit: "miles",
     answer: 5772,
@@ -141,6 +161,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 20,
+    topic: "Sports",
     prompt: "How many inches wide is a regulation NFL football field?",
     unit: "inches",
     answer: 1920,
@@ -148,6 +169,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 21,
+    topic: "Food & Everyday",
     prompt: "Roughly how many IKEA stores are open worldwide?",
     unit: "stores",
     answer: 487,
@@ -155,6 +177,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 22,
+    topic: "Geography",
     prompt: "How many individual islands make up the country of Sweden?",
     unit: "islands",
     answer: 267570,
@@ -162,6 +185,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 23,
+    topic: "Pop Culture",
     prompt: "Roughly how many daily active users play Roblox every day?",
     unit: "users",
     answer: 151500000,
@@ -169,6 +193,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 24,
+    topic: "Geography",
     prompt: "How many feet deep is Deep Dive Dubai, the deepest swimming pool in the world?",
     unit: "feet",
     answer: 197,
@@ -176,6 +201,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 25,
+    topic: "Pop Culture",
     prompt: "Roughly how many hours of new video are uploaded to YouTube every single minute?",
     unit: "hours per minute",
     answer: 500,
@@ -183,6 +209,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 26,
+    topic: "Geography",
     prompt: "How many miles of total track are in the New York City Subway system?",
     unit: "miles",
     answer: 665,
@@ -190,6 +217,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 27,
+    topic: "Geography",
     prompt: "How many total stations are in the New York City Subway?",
     unit: "stations",
     answer: 472,
@@ -197,6 +225,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 28,
+    topic: "Food & Everyday",
     prompt: "Roughly how many Subway sandwich restaurants operate across the United States?",
     unit: "restaurants",
     answer: 19500,
@@ -204,6 +233,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 29,
+    topic: "Science & Space",
     prompt: "About how many teeth does a great white shark have in its mouth at any one time?",
     unit: "teeth",
     answer: 300,
@@ -211,6 +241,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 30,
+    topic: "Science & Space",
     prompt: "Up to how many times per minute can a hummingbird beat its wings?",
     unit: "beats per minute",
     answer: 4800,
@@ -218,6 +249,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 31,
+    topic: "Food & Everyday",
     prompt: "How many individual movable blocks make up the outside of a 3x3 Rubik's Cube?",
     unit: "pieces",
     answer: 26,
@@ -225,6 +257,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 32,
+    topic: "History & Structures",
     prompt: "About how many pounds does the entire Statue of Liberty weigh?",
     unit: "pounds",
     answer: 450000,
@@ -232,6 +265,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 33,
+    topic: "Science & Space",
     prompt: "How many total hours did the Apollo 11 Moon landing mission last from liftoff to splashdown?",
     unit: "hours",
     answer: 195,
@@ -239,6 +273,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 34,
+    topic: "Sports",
     prompt: "What is the seating capacity of the Los Angeles Memorial Coliseum?",
     unit: "seats",
     answer: 77500,
@@ -246,6 +281,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 35,
+    topic: "Food & Everyday",
     prompt: "Roughly how many McDonald's restaurants exist worldwide?",
     unit: "restaurants",
     answer: 44000,
@@ -253,6 +289,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 36,
+    topic: "Geography",
     prompt: "How many total miles long is the entire U.S. Interstate Highway System?",
     unit: "miles",
     answer: 48756,
@@ -260,6 +297,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 37,
+    topic: "History & Structures",
     prompt: "How many feet tall is Falcons Flight, the tallest roller coaster in the world?",
     unit: "feet",
     answer: 640,
@@ -267,6 +305,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 38,
+    topic: "Pop Culture",
     prompt: "How many words are in Leo Tolstoy's novel War and Peace?",
     unit: "words",
     answer: 587287,
@@ -274,6 +313,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 39,
+    topic: "Food & Everyday",
     prompt: "How much total Monopoly money comes inside a standard Monopoly game box?",
     unit: "Monopoly dollars",
     answer: 20580,
@@ -281,6 +321,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 40,
+    topic: "Food & Everyday",
     prompt: "How many tiny ridges (reeds) are around the edge of a U.S. dime?",
     unit: "ridges",
     answer: 118,
@@ -288,6 +329,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 41,
+    topic: "History & Structures",
     prompt: "How many words are in the original U.S. Constitution (excluding amendments)?",
     unit: "words",
     answer: 4543,
@@ -295,6 +337,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 42,
+    topic: "History & Structures",
     prompt: "What is the maximum takeoff weight of a Boeing 747-400 jumbo jet?",
     unit: "pounds",
     answer: 875000,
@@ -302,6 +345,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 43,
+    topic: "Science & Space",
     prompt: "How many feet deep is the Kola Superdeep Borehole, the deepest hole ever drilled into Earth?",
     unit: "feet",
     answer: 40230,
@@ -309,6 +353,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 44,
+    topic: "Science & Space",
     prompt: "About how many individual muscles are in an elephant's trunk?",
     unit: "muscles",
     answer: 40000,
@@ -316,6 +361,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 45,
+    topic: "History & Structures",
     prompt: "What is the maximum certified passenger capacity of an Airbus A380?",
     unit: "passengers",
     answer: 853,
@@ -323,6 +369,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 46,
+    topic: "Pop Culture",
     prompt: "Roughly how many searches happen on Google every single day?",
     unit: "searches per day",
     answer: 16400000000,
@@ -330,6 +377,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 47,
+    topic: "Sports",
     prompt: "How many inches long is a standard bowling lane from the foul line to the headpin?",
     unit: "inches",
     answer: 720,
@@ -337,6 +385,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 48,
+    topic: "Science & Space",
     prompt: "How many miles wide is the planet Jupiter at its equator?",
     unit: "miles",
     answer: 88846,
@@ -344,6 +393,7 @@ export const FREEPLAY_QUESTIONS = [
   },
   {
     id: 49,
+    topic: "History & Structures",
     prompt: "How many steps does it take to climb from the lobby to the crown of the Statue of Liberty?",
     unit: "steps",
     answer: 377,

@@ -12,6 +12,11 @@ import {
   Zap,
   Infinity as InfinityIcon,
   Calendar,
+  User,
+  X,
+  Award,
+  Flame,
+  Target,
 } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { NumInput } from "./components/NumInput";
@@ -32,6 +37,7 @@ type GameMode = "daily" | "freeplay";
 interface Question {
   id: number;
   round_index: number;
+  topic: string;
   prompt: string;
   unit: string;
 }
@@ -46,6 +52,7 @@ interface Puzzle {
 
 interface RoundResult {
   questionId: number;
+  topic: string;
   prompt: string;
   unit: string;
   guess: number;
@@ -62,6 +69,23 @@ interface FinalStats {
   percentile: number;
 }
 
+interface TopicStat {
+  scoreSum: number;
+  count: number;
+  bullseyes: number;
+}
+
+interface UserProfile {
+  gamesPlayed: number;
+  totalGameScore: number;
+  bestGameScore: number;
+  totalQuestions: number;
+  bullseyes: number;
+  dailyStreak: number;
+  lastDailyDate: string | null;
+  topics: Record<string, TopicStat>;
+}
+
 interface RoundPalette {
   name: string;
   hex: string;
@@ -71,6 +95,53 @@ interface RoundPalette {
   pillClass: string;
   btnClass: string;
 }
+
+const DEFAULT_PROFILE: UserProfile = {
+  gamesPlayed: 0,
+  totalGameScore: 0,
+  bestGameScore: 0,
+  totalQuestions: 0,
+  bullseyes: 0,
+  dailyStreak: 0,
+  lastDailyDate: null,
+  topics: {},
+};
+
+const TOPIC_PERSONALITIES: Record<
+  string,
+  { title: string; desc: string; hex: string }
+> = {
+  Geography: {
+    title: "The Globe-Trotter",
+    desc: "You somehow just know the scale of cities, islands, and distances across the planet.",
+    hex: "#22d3ee",
+  },
+  Sports: {
+    title: "Stat Sheet Sniper",
+    desc: "Courts, stadiums, and game specs—you read the numbers down to the inch.",
+    hex: "#fb923c",
+  },
+  "Pop Culture": {
+    title: "Main Character",
+    desc: "Movies, gaming, music, and internet scale—you stay locked into the feed.",
+    hex: "#e879f9",
+  },
+  "Science & Space": {
+    title: "Mad Scientist",
+    desc: "From tiny biology to cosmic distances, your brain runs on pure scientific intuition.",
+    hex: "#a78bfa",
+  },
+  "Food & Everyday": {
+    title: "Street-Smart Savant",
+    desc: "Fast food counters, board games, and everyday details—nothing gets past your radar.",
+    hex: "#fbbf24",
+  },
+  "History & Structures": {
+    title: "Master Architect",
+    desc: "Skyscrapers, monuments, and historic feats—you always nail the blueprint.",
+    hex: "#38bdf8",
+  },
+};
 
 const ROUND_PALETTES: RoundPalette[] = [
   {
@@ -189,6 +260,19 @@ function getPlayerId() {
   return id;
 }
 
+function loadProfile(): UserProfile {
+  try {
+    const raw = localStorage.getItem("estimo_profile_v1");
+    return raw ? { ...DEFAULT_PROFILE, ...JSON.parse(raw) } : DEFAULT_PROFILE;
+  } catch {
+    return DEFAULT_PROFILE;
+  }
+}
+
+function saveProfile(profile: UserProfile) {
+  localStorage.setItem("estimo_profile_v1", JSON.stringify(profile));
+}
+
 function getSeenFreeplayIds(): number[] {
   try {
     const raw = localStorage.getItem("estimo_freeplay_seen");
@@ -209,6 +293,92 @@ function shuffle<T>(arr: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
+}
+
+function getBarColor(score: number, max: number) {
+  const ratio = max > 0 ? Math.min(1, score / max) : 0;
+  const hue =
+    ratio < 0.5
+      ? Math.round(2 + (ratio / 0.5) * 43)
+      : Math.round(45 + ((ratio - 0.5) / 0.5) * 101);
+  return `hsl(${hue}, 90%, 54%)`;
+}
+
+function analyzeProfile(profile: UserProfile) {
+  const sortedTopics = Object.entries(profile.topics)
+    .filter(([, stat]) => stat.count > 0)
+    .map(([topic, stat]) => ({
+      topic,
+      avg: Math.round(stat.scoreSum / stat.count),
+      count: stat.count,
+      bullseyes: stat.bullseyes,
+    }))
+    .sort((a, b) => b.avg - a.avg || b.count - a.count);
+
+  const qualified = sortedTopics.filter((t) => t.count >= 2);
+  const strongest = qualified[0] ?? sortedTopics[0] ?? null;
+  const weakest = sortedTopics[sortedTopics.length - 1] ?? null;
+
+  if (profile.totalQuestions < 5 || !strongest) {
+    return {
+      sortedTopics,
+      strongest,
+      title: "Rookie Estimator",
+      subtitle: `Answer ${Math.max(0, 5 - profile.totalQuestions)} more questions to unlock your skill personality.`,
+      callout: null as string | null,
+      hex: "#34d399",
+    };
+  }
+
+  const overallQAvg =
+    sortedTopics.reduce((acc, t) => acc + t.avg * t.count, 0) /
+    Math.max(1, profile.totalQuestions);
+
+  // Special elite title if crushing everything
+  if (overallQAvg >= 165 && sortedTopics.length >= 3) {
+    return {
+      sortedTopics,
+      strongest,
+      title: "Human Calculator",
+      subtitle: "Unreal accuracy across the board—you don't even need a niche.",
+      callout: `Your sharpest area is ${strongest.topic} (${strongest.avg}/200 avg).`,
+      hex: "#34d399",
+    };
+  }
+
+  // Balanced title if 3+ topics are super close and solid
+  if (
+    sortedTopics.length >= 3 &&
+    weakest &&
+    strongest.avg - weakest.avg <= 12 &&
+    overallQAvg >= 120
+  ) {
+    return {
+      sortedTopics,
+      strongest,
+      title: "The Polymath",
+      subtitle: "Super balanced across every subject—zero weak spots in your trivia armor.",
+      callout: `Slight edge in ${strongest.topic} (${strongest.avg}/200 avg).`,
+      hex: "#22d3ee",
+    };
+  }
+
+  const persona = TOPIC_PERSONALITIES[strongest.topic] ?? {
+    title: `${strongest.topic} Specialist`,
+    desc: `You consistently score highest whenever ${strongest.topic} pops up.`,
+    hex: "#34d399",
+  };
+
+  return {
+    sortedTopics,
+    strongest,
+    title: persona.title,
+    subtitle: persona.desc,
+    callout: `You shine most in ${strongest.topic} — averaging ${strongest.avg} / 200 across ${strongest.count} ${
+      strongest.count === 1 ? "question" : "questions"
+    }.`,
+    hex: persona.hex,
+  };
 }
 
 function Odometer({ value, duration = 650 }: { value: number; duration?: number }) {
@@ -389,11 +559,188 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
   );
 }
 
+function ProfileModal({
+  profile,
+  onClose,
+  onReset,
+}: {
+  profile: UserProfile;
+  onClose: () => void;
+  onReset: () => void;
+}) {
+  const analysis = useMemo(() => analyzeProfile(profile), [profile]);
+  const avgGame =
+    profile.gamesPlayed > 0
+      ? Math.round(profile.totalGameScore / profile.gamesPlayed)
+      : 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.92, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.94, y: 16 }}
+        transition={{ type: "spring", stiffness: 280, damping: 24 }}
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-slate-900/95 p-6 shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="flex items-center gap-2.5">
+            <User className="text-emerald-400" size={22} />
+            <h2 className="text-xl font-black text-white">Your Skill Profile</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+            aria-label="Close profile"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Earned Personality Card */}
+        <div
+          style={{
+            borderColor: `${analysis.hex}55`,
+            boxShadow: `0 16px 40px -18px ${analysis.hex}66`,
+          }}
+          className="mt-5 rounded-2xl border-2 bg-slate-950/75 p-5"
+        >
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400">
+            <Award size={15} style={{ color: analysis.hex }} />
+            <span>Your Archetype</span>
+          </div>
+          <h3
+            style={{ color: analysis.hex }}
+            className="mt-1.5 text-2xl font-black tracking-tight sm:text-3xl"
+          >
+            {analysis.title}
+          </h3>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+            {analysis.subtitle}
+          </p>
+          {analysis.callout && (
+            <p className="mt-3 rounded-xl bg-white/5 px-3.5 py-2 text-sm font-bold text-white">
+              {analysis.callout}
+            </p>
+          )}
+        </div>
+
+        {/* All-Time Stat Tiles */}
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+            <p className="text-xs font-bold uppercase text-slate-400">Games</p>
+            <p className="mt-1 text-2xl font-black text-white">
+              {profile.gamesPlayed}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+            <p className="text-xs font-bold uppercase text-slate-400">Avg Game</p>
+            <p className="mt-1 text-2xl font-black text-emerald-400">{avgGame}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+            <p className="text-xs font-bold uppercase text-slate-400">Best Game</p>
+            <p className="mt-1 text-2xl font-black text-cyan-300">
+              {profile.bestGameScore}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase text-slate-400">
+              <Target size={12} /> Bullseyes
+            </p>
+            <p className="mt-1 text-2xl font-black text-amber-300">
+              {profile.bullseyes}
+            </p>
+          </div>
+        </div>
+
+        {profile.dailyStreak > 0 && (
+          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 py-2 text-sm font-bold text-amber-200">
+            <Flame size={16} className="text-amber-400" />
+            Daily Streak: {profile.dailyStreak}{" "}
+            {profile.dailyStreak === 1 ? "day" : "days"}
+          </div>
+        )}
+
+        {/* Topic Breakdown */}
+        <div className="mt-6">
+          <h4 className="text-xs font-extrabold uppercase tracking-widest text-slate-400">
+            Topic Breakdown (Avg / 200)
+          </h4>
+
+          {analysis.sortedTopics.length === 0 ? (
+            <p className="mt-3 rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-center text-sm text-slate-400">
+              Play a few questions to see your strongest topics!
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {analysis.sortedTopics.map((t, idx) => {
+                const pct = Math.min(100, (t.avg / 200) * 100);
+                const color = getBarColor(t.avg, 200);
+                return (
+                  <div
+                    key={t.topic}
+                    className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5"
+                  >
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-extrabold text-white">
+                        {idx === 0 && profile.totalQuestions >= 5 ? "★ " : ""}
+                        {t.topic}
+                        <span className="ml-2 text-xs font-semibold text-slate-400">
+                          ({t.count} {t.count === 1 ? "q" : "qs"})
+                        </span>
+                      </span>
+                      <span className="font-black tabular-nums" style={{ color }}>
+                        {t.avg} / 200
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.7, delay: idx * 0.06 }}
+                        className="h-full rounded-full"
+                        style={{
+                          backgroundColor: color,
+                          boxShadow: `0 0 10px ${color}88`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {profile.totalQuestions > 0 && (
+          <div className="mt-6 text-center">
+            <button
+              onClick={onReset}
+              className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-rose-400 hover:underline"
+            >
+              Reset Profile Stats
+            </button>
+          </div>
+        )}
+      </motion.div>
+    </motion.div>
+  );
+}
+
 export default function App() {
   const [mode, setMode] = useState<GameMode>("daily");
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [freeplayQuestions, setFreeplayQuestions] = useState<Question[]>([]);
   const [freeplayRunId, setFreeplayRunId] = useState(0);
+  const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
+  const [showProfile, setShowProfile] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [startingFreeplay, setStartingFreeplay] = useState(false);
@@ -477,6 +824,60 @@ export default function App() {
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, roundIdx, mode, freeplayRunId]);
+
+  function recordQuestionInProfile(topic: string, score: number) {
+    setProfile((prev) => {
+      const existing = prev.topics[topic] ?? { scoreSum: 0, count: 0, bullseyes: 0 };
+      const isBullseye = score >= 180;
+      const next: UserProfile = {
+        ...prev,
+        totalQuestions: prev.totalQuestions + 1,
+        bullseyes: prev.bullseyes + (isBullseye ? 1 : 0),
+        topics: {
+          ...prev.topics,
+          [topic]: {
+            scoreSum: existing.scoreSum + score,
+            count: existing.count + 1,
+            bullseyes: existing.bullseyes + (isBullseye ? 1 : 0),
+          },
+        },
+      };
+      saveProfile(next);
+      return next;
+    });
+  }
+
+  function recordGameInProfile(totalScore: number) {
+    setProfile((prev) => {
+      let dailyStreak = prev.dailyStreak;
+      let lastDailyDate = prev.lastDailyDate;
+
+      if (mode === "daily" && puzzle) {
+        if (prev.lastDailyDate !== puzzle.puzzle_date) {
+          if (prev.lastDailyDate) {
+            const prevTime = new Date(prev.lastDailyDate + "T00:00:00Z").getTime();
+            const currTime = new Date(puzzle.puzzle_date + "T00:00:00Z").getTime();
+            const diffDays = Math.round((currTime - prevTime) / 86400000);
+            dailyStreak = diffDays === 1 ? prev.dailyStreak + 1 : 1;
+          } else {
+            dailyStreak = 1;
+          }
+          lastDailyDate = puzzle.puzzle_date;
+        }
+      }
+
+      const next: UserProfile = {
+        ...prev,
+        gamesPlayed: prev.gamesPlayed + 1,
+        totalGameScore: prev.totalGameScore + totalScore,
+        bestGameScore: Math.max(prev.bestGameScore, totalScore),
+        dailyStreak,
+        lastDailyDate,
+      };
+      saveProfile(next);
+      return next;
+    });
+  }
 
   async function startFreeplay() {
     if (startingFreeplay) return;
@@ -565,9 +966,11 @@ export default function App() {
       }
 
       const data = await resp.json();
+      const topic = data.topic ?? q.topic ?? "General";
 
       const res: RoundResult = {
         questionId: q.id,
+        topic,
         prompt: q.prompt,
         unit: q.unit,
         guess: guessNum,
@@ -577,6 +980,7 @@ export default function App() {
         funFact: data.fun_fact,
       };
 
+      recordQuestionInProfile(topic, res.score);
       setResults((prev) => [...prev, res]);
       setPhase("reveal");
 
@@ -628,6 +1032,7 @@ export default function App() {
         percentile: 100,
       };
 
+      recordGameInProfile(finalStats.total_score);
       setStats(finalStats);
       setPhase("summary");
 
@@ -663,6 +1068,11 @@ export default function App() {
     setDigits("");
     setRoundIdx(0);
     setPhase("playing");
+  }
+
+  function handleResetProfile() {
+    localStorage.removeItem("estimo_profile_v1");
+    setProfile(DEFAULT_PROFILE);
   }
 
   if (loading) {
@@ -701,30 +1111,30 @@ export default function App() {
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-xl flex-col px-4 py-6">
         {/* Header */}
-        <header className="flex items-center justify-between border-b border-white/10 pb-4">
+        <header className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
           <div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <h1 className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-2xl font-black tracking-tight text-transparent sm:text-3xl">
                 {GAME_NAME}
               </h1>
               <span
-                className={`rounded-lg border px-2.5 py-0.5 text-sm font-extrabold ${activeTheme.pillClass}`}
+                className={`rounded-lg border px-2 py-0.5 text-xs font-extrabold sm:text-sm ${activeTheme.pillClass}`}
               >
                 {mode === "freeplay" ? "Freeplay" : `#${puzzle.puzzle_number}`}
               </span>
             </div>
-            <p className="mt-0.5 text-sm font-medium text-slate-400">
+            <p className="mt-0.5 text-xs font-medium text-slate-400 sm:text-sm">
               {mode === "freeplay"
                 ? "Random Shuffle"
                 : puzzle.theme ?? "Daily Challenge"}
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-xl border border-white/10 bg-slate-900/70 p-1 text-sm font-bold backdrop-blur-md">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex rounded-xl border border-white/10 bg-slate-900/70 p-1 text-xs font-bold backdrop-blur-md sm:text-sm">
               <button
                 onClick={switchToDaily}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
                   mode === "daily"
                     ? "bg-white text-slate-950"
                     : "text-slate-400 hover:text-white"
@@ -735,7 +1145,7 @@ export default function App() {
               <button
                 onClick={startFreeplay}
                 disabled={startingFreeplay}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
                   mode === "freeplay"
                     ? "bg-violet-400 text-slate-950"
                     : "text-slate-400 hover:text-white"
@@ -746,11 +1156,20 @@ export default function App() {
             </div>
 
             <button
+              onClick={() => setShowProfile(true)}
+              className="rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
+              aria-label="Open profile"
+              title="Your Skill Profile"
+            >
+              <User size={18} />
+            </button>
+
+            <button
               onClick={() => setMuted((m) => !m)}
               className="rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
               aria-label="Toggle sound"
             >
-              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
             </button>
           </div>
         </header>
@@ -847,11 +1266,16 @@ export default function App() {
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm font-extrabold uppercase tracking-wider">
-                    <span
-                      className={`rounded-full border px-3 py-0.5 ${activeTheme.pillClass}`}
-                    >
-                      Prompt {roundIdx + 1} of {activeQuestions.length}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full border px-3 py-0.5 ${activeTheme.pillClass}`}
+                      >
+                        Prompt {roundIdx + 1} of {activeQuestions.length}
+                      </span>
+                      <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-bold text-slate-300">
+                        {currentQuestion.topic}
+                      </span>
+                    </div>
                     <motion.span
                       animate={
                         timeLeft <= 3 ? { scale: [1, 1.15, 1] } : { scale: 1 }
@@ -1037,7 +1461,7 @@ export default function App() {
                   <p className="mt-1 text-base font-medium text-slate-300">
                     {mode === "daily" && stats.global_avg > 0
                       ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
-                      : "Share your card or jump into another round!"}
+                      : "Share your card or check your Skill Profile!"}
                   </p>
                 </div>
 
@@ -1095,6 +1519,13 @@ export default function App() {
                     )}
                   </motion.button>
 
+                  <button
+                    onClick={() => setShowProfile(true)}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 py-3.5 text-base font-bold text-white transition hover:bg-white/10"
+                  >
+                    <User size={18} className="text-emerald-400" /> View Skill Profile
+                  </button>
+
                   {mode === "freeplay" ? (
                     <motion.button
                       whileHover={{ scale: 1.015 }}
@@ -1132,6 +1563,17 @@ export default function App() {
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Profile Modal */}
+      <AnimatePresence>
+        {showProfile && (
+          <ProfileModal
+            profile={profile}
+            onClose={() => setShowProfile(false)}
+            onReset={handleResetProfile}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

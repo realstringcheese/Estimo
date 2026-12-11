@@ -38,6 +38,7 @@ export default function handler(req, res) {
     actual: q.answer,
     score,
     tier,
+    topic: q.topic ?? "General",
     fun_fact: q.funFact ?? null,
   });
 }

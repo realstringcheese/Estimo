@@ -20,6 +20,7 @@ export default function handler(req, res) {
     questions: puzzle.questions.map((q, idx) => ({
       id: idx,
       round_index: idx + 1,
+      topic: q.topic ?? "General",
       prompt: q.prompt,
       unit: q.unit,
     })),

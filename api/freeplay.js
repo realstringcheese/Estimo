@@ -24,7 +24,6 @@ export default function handler(req, res) {
   if (unseen.length >= 5) {
     picked = shuffle(unseen).slice(0, 5);
   } else {
-    // Player finished the entire pool (or <5 remain): finish leftovers, reset pool, top up to 5
     resetPool = true;
     const leftover = shuffle(unseen);
     const leftoverIds = new Set(leftover.map((q) => q.id));
@@ -37,10 +36,10 @@ export default function handler(req, res) {
 
   return res.status(200).json({
     resetPool,
-    totalPool: FREEPLAY_QUESTIONS.length,
     questions: picked.map((q, idx) => ({
       id: q.id,
       round_index: idx + 1,
+      topic: q.topic ?? "General",
       prompt: q.prompt,
       unit: q.unit,
     })),

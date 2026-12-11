@@ -5,30 +5,35 @@ export const PUZZLES = [
     theme: "Around the World",
     questions: [
       {
+        topic: "Geography",
         prompt: "What is the population of Venice, Italy (main island)?",
         unit: "people",
         answer: 50000,
         funFact: "Over 20 million tourists visit Venice every year—way more than live there.",
       },
       {
+        topic: "History & Structures",
         prompt: "How tall is the Eiffel Tower (to its tip)?",
         unit: "feet",
         answer: 1083,
         funFact: "It grows up to 6 inches taller in summer from heat expansion.",
       },
       {
+        topic: "Food & Everyday",
         prompt: "How many McDonald's restaurants are in Japan?",
         unit: "locations",
         answer: 2980,
         funFact: "Japan has the 2nd-most McDonald's in the world outside the US and China.",
       },
       {
+        topic: "History & Structures",
         prompt: "How many miles long is the Great Wall of China (all sections)?",
         unit: "miles",
         answer: 13171,
         funFact: "It took more than 2,000 years across multiple dynasties to build.",
       },
       {
+        topic: "Science & Space",
         prompt: "How many hours does it take the Earth to orbit the Sun once?",
         unit: "hours",
         answer: 8766,
@@ -42,30 +47,35 @@ export const PUZZLES = [
     theme: "Movies & Pop Culture",
     questions: [
       {
+        topic: "Pop Culture",
         prompt: "How many minutes long is Avengers: Endgame?",
         unit: "minutes",
         answer: 181,
         funFact: "It became the highest-grossing film ever at the time of its release.",
       },
       {
+        topic: "Pop Culture",
         prompt: "How much did the first Toy Story cost to make (USD)?",
         unit: "dollars",
         answer: 30000000,
         funFact: "It was the very first feature-length computer-animated movie.",
       },
       {
+        topic: "Pop Culture",
         prompt: "How many total episodes of The Office (US) were made?",
         unit: "episodes",
         answer: 201,
         funFact: "Steve Carell appeared in 143 of them.",
       },
       {
+        topic: "Pop Culture",
         prompt: "How many days did Avatar stay #1 at the US box office?",
         unit: "days",
         answer: 47,
         funFact: "It held the #1 spot for seven consecutive weekends.",
       },
       {
+        topic: "Pop Culture",
         prompt: "How many Spotify streams does Blinding Lights have (approx)?",
         unit: "streams",
         answer: 4600000000,
