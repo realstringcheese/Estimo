@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import confetti from "canvas-confetti";
 import { Volume2, VolumeX, Share2, Check, ArrowRight, Trophy } from "lucide-react";
-import { supabase } from "./lib/supabase";
+import { createClient } from "@supabase/supabase-js";
 import { NumInput } from "./components/NumInput";
 import { playRevealSound, playTone } from "./lib/sound";
 
 const SECONDS_PER_ROUND = 15;
-const GAME_NAME = "Estimo"; // Swap to Statish / Jillion / Closish anytime!
+const GAME_NAME = "Estimo";
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const supabase =
+  supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 type Tier = "bullseye" | "close" | "warm" | "far";
 
@@ -98,6 +103,7 @@ function Odometer({ value, duration = 600 }: { value: number; duration?: number 
 export default function App() {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"start" | "playing" | "reveal" | "summary">("start");
   const [roundIdx, setRoundIdx] = useState(0);
   const [digits, setDigits] = useState("");
@@ -112,12 +118,16 @@ export default function App() {
   const digitsRef = useRef(digits);
   digitsRef.current = digits;
 
-  // Load today's puzzle + restore saved run if already finished today
   useEffect(() => {
     async function load() {
-      const { data, error } = await supabase.rpc("get_today_puzzle");
-      if (!error && data) {
-        const p = data as Puzzle;
+      try {
+        const resp = await fetch("/api/today");
+        if (!resp.ok) {
+          setLoadError(`Could not load puzzle (${resp.status}).`);
+          setLoading(false);
+          return;
+        }
+        const p = (await resp.json()) as Puzzle;
         setPuzzle(p);
         const saved = localStorage.getItem(`estimo_done_${p.puzzle_date}`);
         if (saved) {
@@ -126,13 +136,15 @@ export default function App() {
           setStats(parsed.stats);
           setPhase("summary");
         }
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Failed to load puzzle.");
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
     load();
   }, []);
 
-  // Countdown timer during 'playing'
   useEffect(() => {
     if (phase !== "playing" || !puzzle) return;
     lockedRef.current = false;
@@ -167,34 +179,46 @@ export default function App() {
 
     if (!muted) playTone(520, 0.06, "triangle", 0.08);
 
-    const { data, error } = await supabase.rpc("submit_guess", {
-      p_question_id: q.id,
-      p_guess: guessNum,
-    });
+    try {
+      const resp = await fetch("/api/guess", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          puzzleDate: puzzle.puzzle_date,
+          questionId: q.id,
+          guess: guessNum,
+        }),
+      });
 
-    setSubmitting(false);
-    if (error || !data) {
+      setSubmitting(false);
+      if (!resp.ok) {
+        lockedRef.current = false;
+        return;
+      }
+
+      const data = await resp.json();
+
+      const res: RoundResult = {
+        questionId: q.id,
+        prompt: q.prompt,
+        unit: q.unit,
+        guess: guessNum,
+        actual: data.actual,
+        score: data.score,
+        tier: data.tier,
+        funFact: data.fun_fact,
+      };
+
+      setResults((prev) => [...prev, res]);
+      setPhase("reveal");
+
+      if (!muted) playRevealSound(res.tier);
+      if (res.tier === "bullseye") {
+        confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
+      }
+    } catch {
+      setSubmitting(false);
       lockedRef.current = false;
-      return;
-    }
-
-    const res: RoundResult = {
-      questionId: q.id,
-      prompt: q.prompt,
-      unit: q.unit,
-      guess: guessNum,
-      actual: data.actual,
-      score: data.score,
-      tier: data.tier,
-      funFact: data.fun_fact,
-    };
-
-    setResults((prev) => [...prev, res]);
-    setPhase("reveal");
-
-    if (!muted) playRevealSound(res.tier);
-    if (res.tier === "bullseye") {
-      confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
     }
   }
 
@@ -206,11 +230,22 @@ export default function App() {
       setPhase("playing");
     } else {
       const roundScores = results.map((r) => r.score);
-      const { data } = await supabase.rpc("finish_puzzle", {
-        p_puzzle_id: puzzle.puzzle_id,
-        p_player_id: getPlayerId(),
-        p_round_scores: roundScores,
-      });
+      let data: FinalStats | null = null;
+
+      if (supabase) {
+        try {
+          const res = await supabase.rpc("finish_puzzle_by_date", {
+            p_puzzle_date: puzzle.puzzle_date,
+            p_player_id: getPlayerId(),
+            p_round_scores: roundScores,
+          });
+          if (!res.error && res.data) {
+            data = res.data as FinalStats;
+          }
+        } catch {
+          // Fallback below if Supabase is unreachable
+        }
+      }
 
       const finalStats: FinalStats = data ?? {
         total_score: roundScores.reduce((a, b) => a + b, 0),
@@ -250,10 +285,10 @@ export default function App() {
     );
   }
 
-  if (!puzzle || puzzle.questions.length === 0) {
+  if (loadError || !puzzle || puzzle.questions.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 text-center text-zinc-400">
-        No puzzle found for today yet. Add one in Supabase!
+        {loadError ?? "No puzzle found in api/_puzzles.js."}
       </div>
     );
   }
@@ -470,9 +505,10 @@ export default function App() {
                   <Odometer value={stats.total_score} />
                   <span className="text-xl font-bold text-zinc-500"> / 1,000</span>
                 </p>
-                <p className="mt-2 text-sm text-emerald-400 font-semibold">
-                  You beat {stats.percentile}% of players today (Avg:{" "}
-                  {stats.global_avg.toLocaleString("en-US")})
+                <p className="mt-2 text-sm font-semibold text-emerald-400">
+                  {stats.global_avg > 0
+                    ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
+                    : "Score locked in! Share with friends to compare."}
                 </p>
               </div>
 
@@ -483,12 +519,10 @@ export default function App() {
                     className="flex items-center justify-between rounded-xl bg-zinc-950/70 px-3.5 py-2.5 text-sm"
                   >
                     <span className="truncate pr-3 text-zinc-300">
-                      {TIER_META[r.tier].emoji} <span className="text-zinc-500">#{i + 1}</span>{" "}
-                      {r.prompt}
+                      {TIER_META[r.tier].emoji}{" "}
+                      <span className="text-zinc-500">#{i + 1}</span> {r.prompt}
                     </span>
-                    <span className="shrink-0 font-bold text-white">
-                      {r.score}
-                    </span>
+                    <span className="shrink-0 font-bold text-white">{r.score}</span>
                   </div>
                 ))}
               </div>
