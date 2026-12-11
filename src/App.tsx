@@ -945,16 +945,17 @@ export default function App() {
                     <>
                       <Share2 size={18} /> Share Result
                     </>
-                    {ALLOW_REPLAY && (
-                <button
-                  onClick={handleReplay}
-                  className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
-                >
-                  ↻ Replay (Test Mode)
-                </button>
-              )}
                   )}
                 </motion.button>
+
+                {ALLOW_REPLAY && (
+                  <button
+                    onClick={handleReplay}
+                    className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  >
+                    ↻ Replay (Test Mode)
+                  </button>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
