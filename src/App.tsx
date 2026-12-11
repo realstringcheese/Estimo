@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import confetti from "canvas-confetti";
-import { Volume2, VolumeX, Share2, Check, ArrowRight, Trophy } from "lucide-react";
+import {
+  Volume2,
+  VolumeX,
+  Share2,
+  Check,
+  ArrowRight,
+  Trophy,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { NumInput } from "./components/NumInput";
 import { playRevealSound, playTone } from "./lib/sound";
@@ -49,28 +58,122 @@ interface FinalStats {
   percentile: number;
 }
 
-const TIER_META: Record<Tier, { label: string; emoji: string; badge: string }> = {
+interface RoundPalette {
+  name: string;
+  hex: string;
+  hex2: string;
+  promptText: string;
+  cardClass: string;
+  pillClass: string;
+  btnClass: string;
+}
+
+const ROUND_PALETTES: RoundPalette[] = [
+  {
+    name: "Cyan",
+    hex: "#22d3ee",
+    hex2: "#3b82f6",
+    promptText: "text-cyan-50",
+    cardClass: "border-cyan-400/35 bg-cyan-950/35",
+    pillClass: "bg-cyan-400/15 text-cyan-300 border-cyan-400/30",
+    btnClass: "bg-cyan-400 hover:bg-cyan-300 text-slate-950",
+  },
+  {
+    name: "Violet",
+    hex: "#a78bfa",
+    hex2: "#ec4899",
+    promptText: "text-violet-50",
+    cardClass: "border-violet-400/35 bg-violet-950/35",
+    pillClass: "bg-violet-400/15 text-violet-300 border-violet-400/30",
+    btnClass: "bg-violet-400 hover:bg-violet-300 text-slate-950",
+  },
+  {
+    name: "Coral",
+    hex: "#fb7185",
+    hex2: "#f97316",
+    promptText: "text-rose-50",
+    cardClass: "border-rose-400/35 bg-rose-950/35",
+    pillClass: "bg-rose-400/15 text-rose-300 border-rose-400/30",
+    btnClass: "bg-rose-400 hover:bg-rose-300 text-slate-950",
+  },
+  {
+    name: "Amber",
+    hex: "#fbbf24",
+    hex2: "#f59e0b",
+    promptText: "text-amber-50",
+    cardClass: "border-amber-400/35 bg-amber-950/35",
+    pillClass: "bg-amber-400/15 text-amber-300 border-amber-400/30",
+    btnClass: "bg-amber-400 hover:bg-amber-300 text-slate-950",
+  },
+  {
+    name: "Emerald",
+    hex: "#34d399",
+    hex2: "#14b8a6",
+    promptText: "text-emerald-50",
+    cardClass: "border-emerald-400/35 bg-emerald-950/35",
+    pillClass: "bg-emerald-400/15 text-emerald-300 border-emerald-400/30",
+    btnClass: "bg-emerald-400 hover:bg-emerald-300 text-slate-950",
+  },
+  {
+    name: "Fuchsia",
+    hex: "#e879f9",
+    hex2: "#8b5cf6",
+    promptText: "text-fuchsia-50",
+    cardClass: "border-fuchsia-400/35 bg-fuchsia-950/35",
+    pillClass: "bg-fuchsia-400/15 text-fuchsia-300 border-fuchsia-400/30",
+    btnClass: "bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950",
+  },
+  {
+    name: "Sky",
+    hex: "#38bdf8",
+    hex2: "#6366f1",
+    promptText: "text-sky-50",
+    cardClass: "border-sky-400/35 bg-sky-950/35",
+    pillClass: "bg-sky-400/15 text-sky-300 border-sky-400/30",
+    btnClass: "bg-sky-400 hover:bg-sky-300 text-slate-950",
+  },
+  {
+    name: "Lime",
+    hex: "#a3e635",
+    hex2: "#10b981",
+    promptText: "text-lime-50",
+    cardClass: "border-lime-400/35 bg-lime-950/35",
+    pillClass: "bg-lime-400/15 text-lime-300 border-lime-400/30",
+    btnClass: "bg-lime-400 hover:bg-lime-300 text-slate-950",
+  },
+];
+
+const TIER_META: Record<
+  Tier,
+  { label: string; emoji: string; badge: string; dotColor: string }
+> = {
   bullseye: {
     label: "BULLSEYE!",
     emoji: "🎯",
-    badge: "bg-amber-400/20 text-amber-300 border-amber-400/40",
+    badge: "bg-emerald-400/20 text-emerald-300 border-emerald-400/50",
+    dotColor: "#34d399",
   },
   close: {
-    label: "CLOSE!",
+    label: "SOLID!",
     emoji: "🟢",
-    badge: "bg-emerald-400/20 text-emerald-300 border-emerald-400/40",
+    badge: "bg-green-400/20 text-green-300 border-green-400/40",
+    dotColor: "#4ade80",
   },
   warm: {
     label: "WARM",
     emoji: "🟡",
-    badge: "bg-yellow-400/20 text-yellow-300 border-yellow-400/40",
+    badge: "bg-amber-400/20 text-amber-300 border-amber-400/40",
+    dotColor: "#fbbf24",
   },
   far: {
     label: "WAY OFF",
     emoji: "🔴",
     badge: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+    dotColor: "#f43f5e",
   },
 };
+
+const BG_SYMBOLS = ["42", "%", "100", "×", "250k", "∞", "7", "#", "99%", "1M", "+", "0.5"];
 
 function getPlayerId() {
   let id = localStorage.getItem("estimo_player_id");
@@ -81,7 +184,16 @@ function getPlayerId() {
   return id;
 }
 
-function Odometer({ value, duration = 600 }: { value: number; duration?: number }) {
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function Odometer({ value, duration = 650 }: { value: number; duration?: number }) {
   const [display, setDisplay] = useState(0);
 
   useEffect(() => {
@@ -98,6 +210,174 @@ function Odometer({ value, duration = 600 }: { value: number; duration?: number 
   }, [value, duration]);
 
   return <>{display.toLocaleString("en-US")}</>;
+}
+
+/**
+ * Animated meter that smoothly fills from 0 -> score while shifting
+ * color from Red -> Orange -> Yellow -> Green based on current fill %.
+ */
+function ScoreMeter({
+  score,
+  max,
+  label = "Accuracy Meter",
+  heightClass = "h-5",
+}: {
+  score: number;
+  max: number;
+  label?: string;
+  heightClass?: string;
+}) {
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    let raf = 0;
+    const duration = 1100;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setCurrent(Math.round(score * eased));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [score]);
+
+  const pct = max > 0 ? Math.min(100, (current / max) * 100) : 0;
+  const ratio = pct / 100;
+
+  // Hue transitions smoothly: 2° (red) -> 45° (yellow) -> 146° (emerald green)
+  const hue =
+    ratio < 0.5
+      ? Math.round(2 + (ratio / 0.5) * 43)
+      : Math.round(45 + ((ratio - 0.5) / 0.5) * 101);
+
+  const barColor = `hsl(${hue}, 90%, 54%)`;
+  const barGlow = `hsl(${hue}, 95%, 62%)`;
+
+  return (
+    <div className="w-full space-y-2">
+      <div className="flex items-end justify-between">
+        <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
+          {label}
+        </span>
+        <span className="text-2xl font-black tabular-nums" style={{ color: barGlow }}>
+          {current.toLocaleString("en-US")}
+          <span className="text-sm font-bold text-slate-500">
+            {" "}
+            / {max.toLocaleString("en-US")}
+          </span>
+        </span>
+      </div>
+
+      <div
+        className={`relative w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/90 p-1 ${heightClass}`}
+      >
+        {/* Subtle zone markers at 25%, 50%, 75% */}
+        <div className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-white/10" />
+        <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/10" />
+        <div className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-white/10" />
+
+        <div
+          className="relative h-full rounded-full transition-none"
+          style={{
+            width: `${pct}%`,
+            background: `linear-gradient(90deg, hsl(${Math.max(0, hue - 28)}, 88%, 48%), ${barColor})`,
+            boxShadow: `0 0 18px ${barColor}99`,
+          }}
+        >
+          {pct > 3 && (
+            <div className="absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_#fff]" />
+          )}
+        </div>
+      </div>
+
+      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        <span>Cold</span>
+        <span>Warm</span>
+        <span>Locked In</span>
+      </div>
+    </div>
+  );
+}
+
+function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: string }) {
+  const floaters = useMemo(
+    () =>
+      BG_SYMBOLS.map((sym, idx) => ({
+        sym,
+        left: `${6 + ((idx * 17) % 86)}%`,
+        delay: idx * 0.9,
+        duration: 14 + (idx % 5) * 3,
+        size: idx % 3 === 0 ? "text-2xl" : "text-lg",
+      })),
+    []
+  );
+
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#070918]">
+      {/* Subtle geometric dot grid */}
+      <div
+        className="absolute inset-0 opacity-25"
+        style={{
+          backgroundImage:
+            "radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px)",
+          backgroundSize: "28px 28px",
+        }}
+      />
+
+      {/* Animated drifting aurora orbs */}
+      <motion.div
+        animate={{
+          x: [0, 50, -30, 0],
+          y: [0, -40, 30, 0],
+          scale: [1, 1.15, 0.95, 1],
+          backgroundColor: accent1,
+        }}
+        transition={{
+          x: { duration: 16, repeat: Infinity, ease: "easeInOut" },
+          y: { duration: 19, repeat: Infinity, ease: "easeInOut" },
+          scale: { duration: 14, repeat: Infinity, ease: "easeInOut" },
+          backgroundColor: { duration: 0.8 },
+        }}
+        className="absolute -left-28 -top-28 h-96 w-96 rounded-full opacity-25 blur-[110px]"
+      />
+      <motion.div
+        animate={{
+          x: [0, -60, 35, 0],
+          y: [0, 45, -25, 0],
+          scale: [1, 0.9, 1.18, 1],
+          backgroundColor: accent2,
+        }}
+        transition={{
+          x: { duration: 18, repeat: Infinity, ease: "easeInOut" },
+          y: { duration: 15, repeat: Infinity, ease: "easeInOut" },
+          scale: { duration: 17, repeat: Infinity, ease: "easeInOut" },
+          backgroundColor: { duration: 0.8 },
+        }}
+        className="absolute -bottom-32 -right-24 h-[28rem] w-[28rem] rounded-full opacity-25 blur-[120px]"
+      />
+
+      {/* Floating translucent number particles */}
+      {floaters.map((f, i) => (
+        <motion.span
+          key={i}
+          initial={{ y: "110vh", opacity: 0 }}
+          animate={{ y: "-15vh", opacity: [0, 0.14, 0.14, 0] }}
+          transition={{
+            duration: f.duration,
+            delay: f.delay,
+            repeat: Infinity,
+            ease: "linear",
+          }}
+          style={{ left: f.left }}
+          className={`absolute font-black tracking-tight text-white/40 select-none ${f.size}`}
+        >
+          {f.sym}
+        </motion.span>
+      ))}
+    </div>
+  );
 }
 
 export default function App() {
@@ -117,6 +397,13 @@ export default function App() {
   const lockedRef = useRef(false);
   const digitsRef = useRef(digits);
   digitsRef.current = digits;
+
+  // Shuffle color themes once per puzzle so every question has a fresh, stable color
+  const roundThemes = useMemo(() => shuffle(ROUND_PALETTES), [puzzle?.puzzle_id]);
+  const activeTheme =
+    phase === "start" || phase === "summary"
+      ? ROUND_PALETTES[4] // Emerald/Teal home vibe
+      : roundThemes[roundIdx % roundThemes.length];
 
   useEffect(() => {
     async function load() {
@@ -213,8 +500,12 @@ export default function App() {
       setPhase("reveal");
 
       if (!muted) playRevealSound(res.tier);
-      if (res.tier === "bullseye") {
-        confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
+      if (res.tier === "bullseye" || res.score >= 180) {
+        confetti({
+          particleCount: res.tier === "bullseye" ? 75 : 40,
+          spread: 70,
+          origin: { y: 0.65 },
+        });
       }
     } catch {
       setSubmitting(false);
@@ -243,7 +534,7 @@ export default function App() {
             data = res.data as FinalStats;
           }
         } catch {
-          // Fallback below if Supabase is unreachable
+          // Fallback below
         }
       }
 
@@ -262,8 +553,8 @@ export default function App() {
         JSON.stringify({ results, stats: finalStats })
       );
 
-      if (finalStats.total_score >= 800) {
-        confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
+      if (finalStats.total_score >= 750) {
+        confetti({ particleCount: 100, spread: 85, origin: { y: 0.55 } });
       }
     }
   }
@@ -279,16 +570,26 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-zinc-400">
-        Loading today&apos;s puzzle...
+      <div className="relative flex min-h-screen items-center justify-center bg-[#070918] text-slate-300">
+        <BackgroundLayer accent1="#22d3ee" accent2="#a78bfa" />
+        <motion.div
+          animate={{ opacity: [0.4, 1, 0.4] }}
+          transition={{ duration: 1.4, repeat: Infinity }}
+          className="relative z-10 text-sm font-bold uppercase tracking-widest"
+        >
+          Loading Today&apos;s Challenge...
+        </motion.div>
       </div>
     );
   }
 
   if (loadError || !puzzle || puzzle.questions.length === 0) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4 text-center text-zinc-400">
-        {loadError ?? "No puzzle found in api/_puzzles.js."}
+      <div className="relative flex min-h-screen items-center justify-center bg-[#070918] px-4 text-center text-slate-300">
+        <BackgroundLayer accent1="#fb7185" accent2="#a78bfa" />
+        <div className="relative z-10 rounded-2xl border border-white/10 bg-slate-900/80 p-6 backdrop-blur-xl">
+          {loadError ?? "No puzzle found in api/_puzzles.js."}
+        </div>
       </div>
     );
   }
@@ -298,254 +599,347 @@ export default function App() {
   const timerPct = (timeLeft / SECONDS_PER_ROUND) * 100;
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
-      {/* Header */}
-      <header className="flex items-center justify-between border-b border-zinc-800 pb-4">
-        <div>
-          <h1 className="text-xl font-black tracking-tight text-white">
-            {GAME_NAME}
-            <span className="ml-2 rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-400">
-              #{puzzle.puzzle_number}
-            </span>
-          </h1>
-          {puzzle.theme && (
-            <p className="text-xs text-zinc-400">Theme: {puzzle.theme}</p>
-          )}
-        </div>
-        <button
-          onClick={() => setMuted((m) => !m)}
-          className="rounded-xl border border-zinc-800 bg-zinc-900 p-2 text-zinc-400 hover:text-white"
-          aria-label="Toggle sound"
-        >
-          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        </button>
-      </header>
+    <div className="relative min-h-screen overflow-hidden text-white">
+      <BackgroundLayer accent1={activeTheme.hex} accent2={activeTheme.hex2} />
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col justify-center py-6">
-        <AnimatePresence mode="wait">
-          {phase === "start" && (
-            <motion.div
-              key="start"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -16 }}
-              className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-7 text-center shadow-2xl"
-            >
-              <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">
-                Daily Challenge
-              </p>
-              <h2 className="mt-2 text-3xl font-black text-white">
-                5 Prompts. 15s Each.
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                Type your closest number before the clock hits zero. Score up to{" "}
-                <span className="font-semibold text-white">200 pts</span> per round
-                for a <span className="font-semibold text-white">1,000 pt</span>{" "}
-                daily total.
-              </p>
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={() => setPhase("playing")}
-                className="mt-7 w-full rounded-2xl bg-emerald-400 py-4 text-base font-extrabold text-zinc-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-300"
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
+        {/* Header */}
+        <header className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-2xl font-black tracking-tight text-transparent">
+                {GAME_NAME}
+              </h1>
+              <span
+                className={`rounded-lg border px-2 py-0.5 text-xs font-extrabold ${activeTheme.pillClass}`}
               >
-                Start Round 1
-              </motion.button>
-            </motion.div>
-          )}
+                #{puzzle.puzzle_number}
+              </span>
+            </div>
+            {puzzle.theme && (
+              <p className="mt-0.5 text-xs font-medium text-slate-400">
+                {puzzle.theme}
+              </p>
+            )}
+          </div>
 
-          {phase === "playing" && currentQuestion && (
-            <motion.div
-              key={`q-${currentQuestion.id}`}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ type: "spring", stiffness: 260, damping: 22 }}
-              className="space-y-6"
+          <div className="flex items-center gap-3">
+            {/* Live Round Dots */}
+            <div className="flex items-center gap-1.5">
+              {puzzle.questions.map((q, idx) => {
+                const done = results[idx];
+                const isCurrent = phase === "playing" && idx === roundIdx;
+                return (
+                  <motion.div
+                    key={q.id}
+                    animate={{ scale: isCurrent ? [1, 1.3, 1] : 1 }}
+                    transition={{
+                      duration: 1.2,
+                      repeat: isCurrent ? Infinity : 0,
+                    }}
+                    style={{
+                      backgroundColor: done
+                        ? TIER_META[done.tier].dotColor
+                        : isCurrent
+                        ? activeTheme.hex
+                        : "rgba(255,255,255,0.16)",
+                      boxShadow: isCurrent ? `0 0 10px ${activeTheme.hex}` : "none",
+                    }}
+                    className="h-2.5 w-2.5 rounded-full"
+                  />
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => setMuted((m) => !m)}
+              className="rounded-xl border border-white/10 bg-slate-900/70 p-2 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
+              aria-label="Toggle sound"
             >
-              {/* Round + Clock */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider">
-                  <span className="text-zinc-400">
-                    Round {roundIdx + 1} / {puzzle.questions.length}
-                  </span>
-                  <span
-                    className={
-                      timeLeft <= 3
-                        ? "animate-pulse text-rose-400"
-                        : timeLeft <= 6
-                        ? "text-amber-400"
-                        : "text-emerald-400"
-                    }
-                  >
-                    {timeLeft.toFixed(1)}s
-                  </span>
+              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            </button>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex flex-1 flex-col justify-center py-6">
+          <AnimatePresence mode="wait">
+            {phase === "start" && (
+              <motion.div
+                key="start"
+                initial={{ opacity: 0, y: 20, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -20, scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 240, damping: 20 }}
+                className="rounded-3xl border border-white/15 bg-slate-900/65 p-7 text-center shadow-2xl backdrop-blur-2xl"
+              >
+                <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-emerald-300">
+                  <Zap size={13} /> Daily Challenge
                 </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-zinc-800">
-                  <div
-                    className={`h-full transition-all duration-100 ${
-                      timeLeft <= 3
-                        ? "bg-rose-500"
-                        : timeLeft <= 6
-                        ? "bg-amber-400"
-                        : "bg-emerald-400"
-                    }`}
-                    style={{ width: `${timerPct}%` }}
+                <h2 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
+                  5 Prompts.{" "}
+                  <span className="bg-gradient-to-r from-emerald-300 to-cyan-300 bg-clip-text text-transparent">
+                    15s Each.
+                  </span>
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-300">
+                  Lock in your closest estimate before the clock runs out. Fill the
+                  meter up to <span className="font-bold text-white">200 pts</span>{" "}
+                  each round to chase{" "}
+                  <span className="font-bold text-emerald-300">1,000</span>.
+                </p>
+
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => setPhase("playing")}
+                  className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition"
+                >
+                  <Sparkles size={18} /> Start Round 1
+                </motion.button>
+              </motion.div>
+            )}
+
+            {phase === "playing" && currentQuestion && (
+              <motion.div
+                key={`q-${currentQuestion.id}`}
+                initial={{ opacity: 0, x: 30, scale: 0.95 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -30, scale: 0.95 }}
+                transition={{ type: "spring", stiffness: 280, damping: 24 }}
+                className="space-y-5"
+              >
+                {/* Round + Clock */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 ${activeTheme.pillClass}`}
+                    >
+                      Prompt {roundIdx + 1} of {puzzle.questions.length}
+                    </span>
+                    <motion.span
+                      animate={
+                        timeLeft <= 3 ? { scale: [1, 1.15, 1] } : { scale: 1 }
+                      }
+                      transition={{ duration: 0.4, repeat: timeLeft <= 3 ? Infinity : 0 }}
+                      className={`text-sm font-black tabular-nums ${
+                        timeLeft <= 3
+                          ? "text-rose-400"
+                          : timeLeft <= 6
+                          ? "text-amber-300"
+                          : "text-white"
+                      }`}
+                    >
+                      {timeLeft.toFixed(1)}s
+                    </motion.span>
+                  </div>
+
+                  <div className="h-3 w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/80 p-0.5">
+                    <div
+                      className="h-full rounded-full transition-all duration-100"
+                      style={{
+                        width: `${timerPct}%`,
+                        backgroundColor:
+                          timeLeft <= 3
+                            ? "#f43f5e"
+                            : timeLeft <= 6
+                            ? "#fbbf24"
+                            : activeTheme.hex,
+                        boxShadow:
+                          timeLeft <= 3
+                            ? "0 0 14px #f43f5e"
+                            : `0 0 12px ${activeTheme.hex}aa`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Colored Prompt Box */}
+                <motion.div
+                  animate={
+                    timeLeft <= 3 ? { x: [-1.5, 1.5, -1.5, 0] } : { x: 0 }
+                  }
+                  transition={{
+                    duration: 0.25,
+                    repeat: timeLeft <= 3 ? Infinity : 0,
+                  }}
+                  style={{
+                    boxShadow: `0 18px 50px -18px ${activeTheme.hex}55`,
+                  }}
+                  className={`rounded-3xl border-2 p-7 backdrop-blur-2xl ${activeTheme.cardClass}`}
+                >
+                  <h2
+                    className={`text-center text-xl font-extrabold leading-snug sm:text-2xl ${activeTheme.promptText}`}
+                  >
+                    {currentQuestion.prompt}
+                  </h2>
+                </motion.div>
+
+                {/* Auto-comma input */}
+                <NumInput
+                  digits={digits}
+                  onChangeDigits={setDigits}
+                  unit={currentQuestion.unit}
+                  accentHex={activeTheme.hex}
+                  onSubmit={() => handleSubmitGuess(false)}
+                />
+
+                <motion.button
+                  whileHover={{ scale: 1.015 }}
+                  whileTap={{ scale: 0.96 }}
+                  disabled={!digits || submitting}
+                  onClick={() => handleSubmitGuess(false)}
+                  className={`w-full rounded-2xl py-4 text-base font-black shadow-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${activeTheme.btnClass}`}
+                >
+                  {submitting ? "Locking in..." : "Lock Guess"}
+                </motion.button>
+              </motion.div>
+            )}
+
+            {phase === "reveal" && latestResult && (
+              <motion.div
+                key={`r-${latestResult.questionId}`}
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: -20 }}
+                transition={{ type: "spring", stiffness: 260, damping: 20 }}
+                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-6 text-center shadow-2xl backdrop-blur-2xl"
+              >
+                <motion.span
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ delay: 0.1, type: "spring", stiffness: 340 }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-black tracking-wider ${TIER_META[latestResult.tier].badge}`}
+                >
+                  {TIER_META[latestResult.tier].emoji}{" "}
+                  {TIER_META[latestResult.tier].label}
+                </motion.span>
+
+                {/* True Number & Your Guess */}
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                    Actual Answer
+                  </p>
+                  <p className="mt-1 text-4xl font-black tracking-tight text-white sm:text-5xl">
+                    <Odometer value={latestResult.actual} />
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                    {latestResult.unit} · You guessed{" "}
+                    <span className="font-bold text-white">
+                      {latestResult.guess > 0
+                        ? latestResult.guess.toLocaleString("en-US")
+                        : "Time out"}
+                    </span>
+                  </p>
+                </div>
+
+                {/* Live Red -> Yellow -> Green Score Meter */}
+                <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
+                  <ScoreMeter score={latestResult.score} max={200} />
+                </div>
+
+                {latestResult.funFact && (
+                  <motion.p
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.45 }}
+                    className="text-xs leading-relaxed text-slate-300"
+                  >
+                    {latestResult.funFact}
+                  </motion.p>
+                )}
+
+                <motion.button
+                  whileHover={{ scale: 1.015 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={handleNextRound}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-base font-black text-slate-950 shadow-lg transition hover:bg-slate-200"
+                >
+                  {roundIdx + 1 < puzzle.questions.length ? (
+                    <>
+                      Next Prompt <ArrowRight size={18} />
+                    </>
+                  ) : (
+                    <>
+                      See Final Score <Trophy size={18} />
+                    </>
+                  )}
+                </motion.button>
+              </motion.div>
+            )}
+
+            {phase === "summary" && stats && (
+              <motion.div
+                key="summary"
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ type: "spring", stiffness: 240, damping: 22 }}
+                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-6 shadow-2xl backdrop-blur-2xl"
+              >
+                <div className="text-center">
+                  <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-400">
+                    Daily Run Complete
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-slate-300">
+                    {stats.global_avg > 0
+                      ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
+                      : "Share your card to challenge your friends!"}
+                  </p>
+                </div>
+
+                {/* Big 1,000-pt animated color meter */}
+                <div className="rounded-2xl border border-white/10 bg-slate-950/65 p-4">
+                  <ScoreMeter
+                    score={stats.total_score}
+                    max={1000}
+                    label="Total Score"
+                    heightClass="h-6"
                   />
                 </div>
-              </div>
 
-              {/* Prompt */}
-              <div className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-6">
-                <h2 className="text-center text-xl font-bold leading-snug text-white sm:text-2xl">
-                  {currentQuestion.prompt}
-                </h2>
-              </div>
-
-              {/* Auto-comma input */}
-              <NumInput
-                digits={digits}
-                onChangeDigits={setDigits}
-                unit={currentQuestion.unit}
-                onSubmit={() => handleSubmitGuess(false)}
-              />
-
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                disabled={!digits || submitting}
-                onClick={() => handleSubmitGuess(false)}
-                className="w-full rounded-2xl bg-emerald-400 py-4 text-base font-extrabold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {submitting ? "Locking in..." : "Lock Guess"}
-              </motion.button>
-            </motion.div>
-          )}
-
-          {phase === "reveal" && latestResult && (
-            <motion.div
-              key={`r-${latestResult.questionId}`}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -18 }}
-              transition={{ type: "spring", stiffness: 260, damping: 22 }}
-              className="rounded-3xl border border-zinc-800 bg-zinc-900/80 p-6 text-center shadow-2xl"
-            >
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${TIER_META[latestResult.tier].badge}`}
-              >
-                {TIER_META[latestResult.tier].emoji}{" "}
-                {TIER_META[latestResult.tier].label}
-              </span>
-
-              <div className="mt-5">
-                <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
-                  Actual Answer
-                </p>
-                <p className="mt-1 text-4xl font-black text-white">
-                  <Odometer value={latestResult.actual} />
-                </p>
-                {latestResult.unit && (
-                  <p className="text-xs text-zinc-400">{latestResult.unit}</p>
-                )}
-              </div>
-
-              <div className="mt-5 grid grid-cols-2 gap-3 rounded-2xl bg-zinc-950/70 p-4">
-                <div>
-                  <p className="text-xs text-zinc-500">Your Guess</p>
-                  <p className="mt-0.5 text-lg font-bold text-zinc-200">
-                    {latestResult.guess > 0
-                      ? latestResult.guess.toLocaleString("en-US")
-                      : "Time out"}
-                  </p>
+                {/* Staggered round cards */}
+                <div className="space-y-2">
+                  {results.map((r, i) => (
+                    <motion.div
+                      key={r.questionId}
+                      initial={{ opacity: 0, x: -16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: 0.15 + i * 0.08 }}
+                      className="flex items-center justify-between rounded-xl border border-white/5 bg-slate-950/60 px-3.5 py-2.5 text-sm"
+                    >
+                      <span className="truncate pr-3 text-slate-200">
+                        {TIER_META[r.tier].emoji}{" "}
+                        <span className="font-bold text-slate-500">#{i + 1}</span>{" "}
+                        {r.prompt}
+                      </span>
+                      <span className="shrink-0 font-black text-white tabular-nums">
+                        {r.score}
+                      </span>
+                    </motion.div>
+                  ))}
                 </div>
-                <div>
-                  <p className="text-xs text-zinc-500">Round Score</p>
-                  <p className="mt-0.5 text-lg font-extrabold text-emerald-400">
-                    +<Odometer value={latestResult.score} duration={500} /> / 200
-                  </p>
-                </div>
-              </div>
 
-              {latestResult.funFact && (
-                <p className="mt-4 text-xs leading-relaxed text-zinc-400">
-                  {latestResult.funFact}
-                </p>
-              )}
-
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={handleNextRound}
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-base font-extrabold text-zinc-950 transition hover:bg-zinc-200"
-              >
-                {roundIdx + 1 < puzzle.questions.length ? (
-                  <>
-                    Next Round <ArrowRight size={18} />
-                  </>
-                ) : (
-                  <>
-                    See Final Score <Trophy size={18} />
-                  </>
-                )}
-              </motion.button>
-            </motion.div>
-          )}
-
-          {phase === "summary" && stats && (
-            <motion.div
-              key="summary"
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="space-y-4 rounded-3xl border border-zinc-800 bg-zinc-900/80 p-6 shadow-2xl"
-            >
-              <div className="text-center">
-                <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                  Final Score
-                </p>
-                <p className="mt-1 text-5xl font-black text-white">
-                  <Odometer value={stats.total_score} />
-                  <span className="text-xl font-bold text-zinc-500"> / 1,000</span>
-                </p>
-                <p className="mt-2 text-sm font-semibold text-emerald-400">
-                  {stats.global_avg > 0
-                    ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
-                    : "Score locked in! Share with friends to compare."}
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                {results.map((r, i) => (
-                  <div
-                    key={r.questionId}
-                    className="flex items-center justify-between rounded-xl bg-zinc-950/70 px-3.5 py-2.5 text-sm"
-                  >
-                    <span className="truncate pr-3 text-zinc-300">
-                      {TIER_META[r.tier].emoji}{" "}
-                      <span className="text-zinc-500">#{i + 1}</span> {r.prompt}
-                    </span>
-                    <span className="shrink-0 font-bold text-white">{r.score}</span>
-                  </div>
-                ))}
-              </div>
-
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={copyShare}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-400 py-4 text-base font-extrabold text-zinc-950 transition hover:bg-emerald-300"
-              >
-                {copied ? (
-                  <>
-                    <Check size={18} /> Copied Share Card!
-                  </>
-                ) : (
-                  <>
-                    <Share2 size={18} /> Share Result
-                  </>
-                )}
-              </motion.button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </main>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={copyShare}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition"
+                >
+                  {copied ? (
+                    <>
+                      <Check size={18} /> Copied Share Card!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 size={18} /> Share Result
+                    </>
+                  )}
+                </motion.button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
     </div>
   );
 }
