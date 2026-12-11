@@ -10,6 +10,8 @@ import {
   Trophy,
   Sparkles,
   Zap,
+  Infinity as InfinityIcon,
+  Calendar,
 } from "lucide-react";
 import { createClient } from "@supabase/supabase-js";
 import { NumInput } from "./components/NumInput";
@@ -17,8 +19,7 @@ import { playRevealSound, playTone } from "./lib/sound";
 
 const SECONDS_PER_ROUND = 15;
 const GAME_NAME = "Estimo";
-
-const ALLOW_REPLAY = true; // Change to false before launching!
+const ALLOW_REPLAY = true; // Set to false before public launch!
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -26,6 +27,7 @@ const supabase =
   supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 type Tier = "bullseye" | "close" | "warm" | "far";
+type GameMode = "daily" | "freeplay";
 
 interface Question {
   id: number;
@@ -186,6 +188,19 @@ function getPlayerId() {
   return id;
 }
 
+function getSeenFreeplayIds(): number[] {
+  try {
+    const raw = localStorage.getItem("estimo_freeplay_seen");
+    return raw ? (JSON.parse(raw) as number[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSeenFreeplayIds(ids: number[]) {
+  localStorage.setItem("estimo_freeplay_seen", JSON.stringify(ids));
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -214,10 +229,6 @@ function Odometer({ value, duration = 650 }: { value: number; duration?: number 
   return <>{display.toLocaleString("en-US")}</>;
 }
 
-/**
- * Animated meter that smoothly fills from 0 -> score while shifting
- * color from Red -> Orange -> Yellow -> Green based on current fill %.
- */
 function ScoreMeter({
   score,
   max,
@@ -248,7 +259,6 @@ function ScoreMeter({
   const pct = max > 0 ? Math.min(100, (current / max) * 100) : 0;
   const ratio = pct / 100;
 
-  // Hue transitions smoothly: 2° (red) -> 45° (yellow) -> 146° (emerald green)
   const hue =
     ratio < 0.5
       ? Math.round(2 + (ratio / 0.5) * 43)
@@ -275,7 +285,6 @@ function ScoreMeter({
       <div
         className={`relative w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/90 p-1 ${heightClass}`}
       >
-        {/* Subtle zone markers at 25%, 50%, 75% */}
         <div className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-white/10" />
         <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/10" />
         <div className="pointer-events-none absolute inset-y-0 left-3/4 w-px bg-white/10" />
@@ -318,7 +327,6 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
 
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden bg-[#070918]">
-      {/* Subtle geometric dot grid */}
       <div
         className="absolute inset-0 opacity-25"
         style={{
@@ -328,7 +336,6 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
         }}
       />
 
-      {/* Animated drifting aurora orbs */}
       <motion.div
         animate={{
           x: [0, 50, -30, 0],
@@ -360,7 +367,6 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
         className="absolute -bottom-32 -right-24 h-[28rem] w-[28rem] rounded-full opacity-25 blur-[120px]"
       />
 
-      {/* Floating translucent number particles */}
       {floaters.map((f, i) => (
         <motion.span
           key={i}
@@ -383,8 +389,17 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
 }
 
 export default function App() {
+  const [mode, setMode] = useState<GameMode>("daily");
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
+  const [freeplayQuestions, setFreeplayQuestions] = useState<Question[]>([]);
+  const [freeplaySeenCount, setFreeplaySeenCount] = useState<number>(() =>
+    getSeenFreeplayIds().length
+  );
+  const [freeplayPoolTotal, setFreeplayPoolTotal] = useState<number>(50);
+  const [freeplayRunId, setFreeplayRunId] = useState(0);
+
   const [loading, setLoading] = useState(true);
+  const [startingFreeplay, setStartingFreeplay] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"start" | "playing" | "reveal" | "summary">("start");
   const [roundIdx, setRoundIdx] = useState(0);
@@ -400,11 +415,20 @@ export default function App() {
   const digitsRef = useRef(digits);
   digitsRef.current = digits;
 
-  // Shuffle color themes once per puzzle so every question has a fresh, stable color
-  const roundThemes = useMemo(() => shuffle(ROUND_PALETTES), [puzzle?.puzzle_id]);
+  const activeQuestions =
+    mode === "freeplay" ? freeplayQuestions : puzzle?.questions ?? [];
+
+  const roundThemes = useMemo(
+    () => shuffle(ROUND_PALETTES),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [puzzle?.puzzle_id, mode, freeplayRunId]
+  );
+
   const activeTheme =
     phase === "start" || phase === "summary"
-      ? ROUND_PALETTES[4] // Emerald/Teal home vibe
+      ? mode === "freeplay"
+        ? ROUND_PALETTES[1]
+        : ROUND_PALETTES[4]
       : roundThemes[roundIdx % roundThemes.length];
 
   useEffect(() => {
@@ -435,7 +459,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (phase !== "playing" || !puzzle) return;
+    if (phase !== "playing" || activeQuestions.length === 0) return;
     lockedRef.current = false;
     setTimeLeft(SECONDS_PER_ROUND);
 
@@ -455,14 +479,74 @@ export default function App() {
 
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, roundIdx]);
+  }, [phase, roundIdx, mode, freeplayRunId]);
+
+  async function startFreeplay() {
+    if (startingFreeplay) return;
+    setStartingFreeplay(true);
+    try {
+      const currentSeen = getSeenFreeplayIds();
+      const resp = await fetch("/api/freeplay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seenIds: currentSeen }),
+      });
+      if (!resp.ok) {
+        setStartingFreeplay(false);
+        return;
+      }
+      const data = (await resp.json()) as {
+        resetPool: boolean;
+        totalPool: number;
+        questions: Question[];
+      };
+
+      const newIds = data.questions.map((q) => q.id);
+      const updatedSeen = data.resetPool
+        ? newIds
+        : Array.from(new Set([...currentSeen, ...newIds]));
+
+      saveSeenFreeplayIds(updatedSeen);
+      setFreeplaySeenCount(updatedSeen.length);
+      setFreeplayPoolTotal(data.totalPool);
+      setFreeplayQuestions(data.questions);
+      setFreeplayRunId((r) => r + 1);
+      setMode("freeplay");
+      setResults([]);
+      setStats(null);
+      setDigits("");
+      setRoundIdx(0);
+      setPhase("playing");
+    } finally {
+      setStartingFreeplay(false);
+    }
+  }
+
+  function switchToDaily() {
+    setMode("daily");
+    setDigits("");
+    setRoundIdx(0);
+    if (puzzle) {
+      const saved = localStorage.getItem(`estimo_done_${puzzle.puzzle_date}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setResults(parsed.results);
+        setStats(parsed.stats);
+        setPhase("summary");
+        return;
+      }
+    }
+    setResults([]);
+    setStats(null);
+    setPhase("start");
+  }
 
   async function handleSubmitGuess(timedOut = false) {
-    if (!puzzle || lockedRef.current) return;
+    const q = activeQuestions[roundIdx];
+    if (!q || lockedRef.current) return;
     lockedRef.current = true;
     setSubmitting(true);
 
-    const q = puzzle.questions[roundIdx];
     const rawDigits = timedOut ? digitsRef.current : digits;
     const guessNum = rawDigits ? Number(rawDigits) : 0;
 
@@ -473,7 +557,8 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          puzzleDate: puzzle.puzzle_date,
+          mode,
+          puzzleDate: puzzle?.puzzle_date,
           questionId: q.id,
           guess: guessNum,
         }),
@@ -516,16 +601,16 @@ export default function App() {
   }
 
   async function handleNextRound() {
-    if (!puzzle) return;
-    if (roundIdx + 1 < puzzle.questions.length) {
+    if (roundIdx + 1 < activeQuestions.length) {
       setDigits("");
       setRoundIdx((i) => i + 1);
       setPhase("playing");
     } else {
       const roundScores = results.map((r) => r.score);
+      const localTotal = roundScores.reduce((a, b) => a + b, 0);
       let data: FinalStats | null = null;
 
-      if (supabase) {
+      if (mode === "daily" && puzzle && supabase) {
         try {
           const res = await supabase.rpc("finish_puzzle_by_date", {
             p_puzzle_date: puzzle.puzzle_date,
@@ -541,7 +626,7 @@ export default function App() {
       }
 
       const finalStats: FinalStats = data ?? {
-        total_score: roundScores.reduce((a, b) => a + b, 0),
+        total_score: localTotal,
         global_avg: 0,
         total_players: 1,
         percentile: 100,
@@ -550,10 +635,12 @@ export default function App() {
       setStats(finalStats);
       setPhase("summary");
 
-      localStorage.setItem(
-        `estimo_done_${puzzle.puzzle_date}`,
-        JSON.stringify({ results, stats: finalStats })
-      );
+      if (mode === "daily" && puzzle) {
+        localStorage.setItem(
+          `estimo_done_${puzzle.puzzle_date}`,
+          JSON.stringify({ results, stats: finalStats })
+        );
+      }
 
       if (finalStats.total_score >= 750) {
         confetti({ particleCount: 100, spread: 85, origin: { y: 0.55 } });
@@ -562,15 +649,17 @@ export default function App() {
   }
 
   function copyShare() {
-    if (!puzzle || !stats) return;
+    if (!stats) return;
     const emojis = results.map((r) => TIER_META[r.tier].emoji).join(" ");
-    const text = `${GAME_NAME} #${puzzle.puzzle_number} — ${stats.total_score} / 1,000 ⚡\n${emojis}`;
+    const tag =
+      mode === "freeplay" ? "Freeplay" : `#${puzzle?.puzzle_number ?? 1}`;
+    const text = `${GAME_NAME} ${tag} — ${stats.total_score} / 1,000 ⚡\n${emojis}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
 
-  function handleReplay() {
+  function handleReplayDaily() {
     if (!puzzle) return;
     localStorage.removeItem(`estimo_done_${puzzle.puzzle_date}`);
     setResults([]);
@@ -606,7 +695,7 @@ export default function App() {
     );
   }
 
-  const currentQuestion = puzzle.questions[roundIdx];
+  const currentQuestion = activeQuestions[roundIdx];
   const latestResult = results[results.length - 1];
   const timerPct = (timeLeft / SECONDS_PER_ROUND) * 100;
 
@@ -625,42 +714,42 @@ export default function App() {
               <span
                 className={`rounded-lg border px-2 py-0.5 text-xs font-extrabold ${activeTheme.pillClass}`}
               >
-                #{puzzle.puzzle_number}
+                {mode === "freeplay"
+                  ? `Freeplay`
+                  : `#${puzzle.puzzle_number}`}
               </span>
             </div>
-            {puzzle.theme && (
-              <p className="mt-0.5 text-xs font-medium text-slate-400">
-                {puzzle.theme}
-              </p>
-            )}
+            <p className="mt-0.5 text-xs font-medium text-slate-400">
+              {mode === "freeplay"
+                ? `${freeplaySeenCount} / ${freeplayPoolTotal} questions seen`
+                : puzzle.theme ?? "Daily Challenge"}
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Live Round Dots */}
-            <div className="flex items-center gap-1.5">
-              {puzzle.questions.map((q, idx) => {
-                const done = results[idx];
-                const isCurrent = phase === "playing" && idx === roundIdx;
-                return (
-                  <motion.div
-                    key={q.id}
-                    animate={{ scale: isCurrent ? [1, 1.3, 1] : 1 }}
-                    transition={{
-                      duration: 1.2,
-                      repeat: isCurrent ? Infinity : 0,
-                    }}
-                    style={{
-                      backgroundColor: done
-                        ? TIER_META[done.tier].dotColor
-                        : isCurrent
-                        ? activeTheme.hex
-                        : "rgba(255,255,255,0.16)",
-                      boxShadow: isCurrent ? `0 0 10px ${activeTheme.hex}` : "none",
-                    }}
-                    className="h-2.5 w-2.5 rounded-full"
-                  />
-                );
-              })}
+          <div className="flex items-center gap-2">
+            {/* Mode Switcher */}
+            <div className="flex rounded-xl border border-white/10 bg-slate-900/70 p-0.5 text-xs font-bold backdrop-blur-md">
+              <button
+                onClick={switchToDaily}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                  mode === "daily"
+                    ? "bg-white text-slate-950"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Calendar size={12} /> Daily
+              </button>
+              <button
+                onClick={startFreeplay}
+                disabled={startingFreeplay}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                  mode === "freeplay"
+                    ? "bg-violet-400 text-slate-950"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <InfinityIcon size={13} /> Freeplay
+              </button>
             </div>
 
             <button
@@ -672,6 +761,35 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Round Dots */}
+        {phase !== "start" && activeQuestions.length > 0 && (
+          <div className="mt-3 flex items-center justify-center gap-2">
+            {activeQuestions.map((q, idx) => {
+              const done = results[idx];
+              const isCurrent = phase === "playing" && idx === roundIdx;
+              return (
+                <motion.div
+                  key={`${mode}-${q.id}`}
+                  animate={{ scale: isCurrent ? [1, 1.3, 1] : 1 }}
+                  transition={{
+                    duration: 1.2,
+                    repeat: isCurrent ? Infinity : 0,
+                  }}
+                  style={{
+                    backgroundColor: done
+                      ? TIER_META[done.tier].dotColor
+                      : isCurrent
+                      ? activeTheme.hex
+                      : "rgba(255,255,255,0.16)",
+                    boxShadow: isCurrent ? `0 0 10px ${activeTheme.hex}` : "none",
+                  }}
+                  className="h-2.5 w-2.5 rounded-full"
+                />
+              );
+            })}
+          </div>
+        )}
 
         {/* Main Content */}
         <main className="flex flex-1 flex-col justify-center py-6">
@@ -701,39 +819,56 @@ export default function App() {
                   <span className="font-bold text-emerald-300">1,000</span>.
                 </p>
 
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => setPhase("playing")}
-                  className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition"
-                >
-                  <Sparkles size={18} /> Start Round 1
-                </motion.button>
+                <div className="mt-7 space-y-3">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setPhase("playing")}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition"
+                  >
+                    <Sparkles size={18} /> Play Daily #{puzzle.puzzle_number}
+                  </motion.button>
+
+                  <motion.button
+                    whileHover={{ scale: 1.015 }}
+                    whileTap={{ scale: 0.96 }}
+                    disabled={startingFreeplay}
+                    onClick={startFreeplay}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/15 py-3.5 text-sm font-extrabold text-violet-200 transition hover:bg-violet-500/25"
+                  >
+                    <InfinityIcon size={16} />
+                    {startingFreeplay
+                      ? "Shuffling 5 Questions..."
+                      : `Play Freeplay (${freeplayPoolTotal - freeplaySeenCount} unseen left)`}
+                  </motion.button>
+                </div>
               </motion.div>
             )}
 
             {phase === "playing" && currentQuestion && (
               <motion.div
-                key={`q-${currentQuestion.id}`}
+                key={`q-${mode}-${freeplayRunId}-${currentQuestion.id}`}
                 initial={{ opacity: 0, x: 30, scale: 0.95 }}
                 animate={{ opacity: 1, x: 0, scale: 1 }}
                 exit={{ opacity: 0, x: -30, scale: 0.95 }}
                 transition={{ type: "spring", stiffness: 280, damping: 24 }}
                 className="space-y-5"
               >
-                {/* Round + Clock */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider">
                     <span
                       className={`rounded-full border px-2.5 py-0.5 ${activeTheme.pillClass}`}
                     >
-                      Prompt {roundIdx + 1} of {puzzle.questions.length}
+                      Prompt {roundIdx + 1} of {activeQuestions.length}
                     </span>
                     <motion.span
                       animate={
                         timeLeft <= 3 ? { scale: [1, 1.15, 1] } : { scale: 1 }
                       }
-                      transition={{ duration: 0.4, repeat: timeLeft <= 3 ? Infinity : 0 }}
+                      transition={{
+                        duration: 0.4,
+                        repeat: timeLeft <= 3 ? Infinity : 0,
+                      }}
                       className={`text-sm font-black tabular-nums ${
                         timeLeft <= 3
                           ? "text-rose-400"
@@ -766,7 +901,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Colored Prompt Box */}
                 <motion.div
                   animate={
                     timeLeft <= 3 ? { x: [-1.5, 1.5, -1.5, 0] } : { x: 0 }
@@ -787,7 +921,6 @@ export default function App() {
                   </h2>
                 </motion.div>
 
-                {/* Auto-comma input */}
                 <NumInput
                   digits={digits}
                   onChangeDigits={setDigits}
@@ -810,7 +943,7 @@ export default function App() {
 
             {phase === "reveal" && latestResult && (
               <motion.div
-                key={`r-${latestResult.questionId}`}
+                key={`r-${mode}-${freeplayRunId}-${latestResult.questionId}`}
                 initial={{ opacity: 0, scale: 0.9, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: -20 }}
@@ -827,7 +960,6 @@ export default function App() {
                   {TIER_META[latestResult.tier].label}
                 </motion.span>
 
-                {/* True Number & Your Guess */}
                 <div>
                   <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
                     Actual Answer
@@ -845,7 +977,6 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Live Red -> Yellow -> Green Score Meter */}
                 <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
                   <ScoreMeter score={latestResult.score} max={200} />
                 </div>
@@ -867,7 +998,7 @@ export default function App() {
                   onClick={handleNextRound}
                   className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-base font-black text-slate-950 shadow-lg transition hover:bg-slate-200"
                 >
-                  {roundIdx + 1 < puzzle.questions.length ? (
+                  {roundIdx + 1 < activeQuestions.length ? (
                     <>
                       Next Prompt <ArrowRight size={18} />
                     </>
@@ -882,7 +1013,7 @@ export default function App() {
 
             {phase === "summary" && stats && (
               <motion.div
-                key="summary"
+                key={`summary-${mode}-${freeplayRunId}`}
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ type: "spring", stiffness: 240, damping: 22 }}
@@ -890,16 +1021,17 @@ export default function App() {
               >
                 <div className="text-center">
                   <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-400">
-                    Daily Run Complete
+                    {mode === "freeplay"
+                      ? `Freeplay Complete · ${freeplaySeenCount} / ${freeplayPoolTotal} Seen`
+                      : "Daily Run Complete"}
                   </p>
                   <p className="mt-1 text-sm font-medium text-slate-300">
-                    {stats.global_avg > 0
+                    {mode === "daily" && stats.global_avg > 0
                       ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
-                      : "Share your card to challenge your friends!"}
+                      : "Share your card or keep playing!"}
                   </p>
                 </div>
 
-                {/* Big 1,000-pt animated color meter */}
                 <div className="rounded-2xl border border-white/10 bg-slate-950/65 p-4">
                   <ScoreMeter
                     score={stats.total_score}
@@ -909,7 +1041,6 @@ export default function App() {
                   />
                 </div>
 
-                {/* Staggered round cards */}
                 <div className="space-y-2">
                   {results.map((r, i) => (
                     <motion.div
@@ -931,31 +1062,60 @@ export default function App() {
                   ))}
                 </div>
 
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={copyShare}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition"
-                >
-                  {copied ? (
-                    <>
-                      <Check size={18} /> Copied Share Card!
-                    </>
+                <div className="space-y-2.5">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={copyShare}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition"
+                  >
+                    {copied ? (
+                      <>
+                        <Check size={18} /> Copied Share Card!
+                      </>
+                    ) : (
+                      <>
+                        <Share2 size={18} /> Share Result
+                      </>
+                    )}
+                  </motion.button>
+
+                  {mode === "freeplay" ? (
+                    <motion.button
+                      whileHover={{ scale: 1.015 }}
+                      whileTap={{ scale: 0.96 }}
+                      disabled={startingFreeplay}
+                      onClick={startFreeplay}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/20 py-3.5 text-sm font-extrabold text-violet-100 transition hover:bg-violet-500/30"
+                    >
+                      <InfinityIcon size={16} />
+                      {startingFreeplay
+                        ? "Loading Next 5..."
+                        : freeplaySeenCount >= freeplayPoolTotal
+                        ? "All 50 Played! Play Fresh Shuffle"
+                        : `Play 5 More (${freeplayPoolTotal - freeplaySeenCount} unseen left)`}
+                    </motion.button>
                   ) : (
                     <>
-                      <Share2 size={18} /> Share Result
+                      <button
+                        onClick={startFreeplay}
+                        disabled={startingFreeplay}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/30 bg-violet-500/15 py-3.5 text-sm font-extrabold text-violet-200 transition hover:bg-violet-500/25"
+                      >
+                        <InfinityIcon size={16} /> Try Freeplay (50 Questions)
+                      </button>
+
+                      {ALLOW_REPLAY && (
+                        <button
+                          onClick={handleReplayDaily}
+                          className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                        >
+                          ↻ Replay Daily (Test Mode)
+                        </button>
+                      )}
                     </>
                   )}
-                </motion.button>
-
-                {ALLOW_REPLAY && (
-                  <button
-                    onClick={handleReplay}
-                    className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
-                  >
-                    ↻ Replay (Test Mode)
-                  </button>
-                )}
+                </div>
               </motion.div>
             )}
           </AnimatePresence>

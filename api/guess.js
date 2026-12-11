@@ -1,13 +1,20 @@
 import { PUZZLES } from "./_puzzles.js";
+import { FREEPLAY_QUESTIONS } from "./_freeplay.js";
 
 export default function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { puzzleDate, questionId, guess } = req.body || {};
-  const puzzle = PUZZLES.find((p) => p.date === puzzleDate);
-  const q = puzzle?.questions?.[questionId];
+  const { mode, puzzleDate, questionId, guess } = req.body || {};
+
+  let q = null;
+  if (mode === "freeplay") {
+    q = FREEPLAY_QUESTIONS.find((item) => item.id === questionId);
+  } else {
+    const puzzle = PUZZLES.find((p) => p.date === puzzleDate);
+    q = puzzle?.questions?.[questionId];
+  }
 
   if (!q) {
     return res.status(404).json({ error: "Question not found" });
