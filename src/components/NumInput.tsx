@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 interface NumInputProps {
   digits: string;
   onChangeDigits: (digits: string) => void;
-  unit: string;
   accentHex: string;
   onSubmit: () => void;
 }
@@ -11,7 +10,6 @@ interface NumInputProps {
 export function NumInput({
   digits,
   onChangeDigits,
-  unit,
   accentHex,
   onSubmit,
 }: NumInputProps) {
@@ -87,12 +85,12 @@ export function NumInput({
     <div className="w-full">
       <div
         style={{
-          borderColor: focused ? accentHex : "rgba(255,255,255,0.14)",
+          borderColor: focused ? accentHex : "rgba(255,255,255,0.16)",
           boxShadow: focused
             ? `0 0 28px -6px ${accentHex}66, inset 0 1px 0 rgba(255,255,255,0.1)`
             : "inset 0 1px 0 rgba(255,255,255,0.06)",
         }}
-        className="relative flex items-center rounded-2xl border-2 bg-slate-950/70 px-4 py-4 backdrop-blur-xl transition-colors"
+        className="relative flex items-center rounded-2xl border-2 bg-slate-950/75 px-4 py-4 backdrop-blur-xl transition-colors"
       >
         <input
           ref={inputRef}
@@ -108,15 +106,6 @@ export function NumInput({
           className="w-full bg-transparent text-center text-3xl font-black tracking-tight text-white outline-none placeholder:text-slate-600 sm:text-4xl"
         />
       </div>
-
-      {unit && (
-        <p className="mt-2.5 text-center text-xs font-bold uppercase tracking-widest text-slate-400">
-          Unit:{" "}
-          <span style={{ color: accentHex }} className="font-extrabold">
-            {unit}
-          </span>
-        </p>
-      )}
     </div>
   );
 }

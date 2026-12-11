@@ -28,9 +28,10 @@ export default function handler(req, res) {
     const raw = Math.max(0, 1 - Math.log10(ratio));
     score = Math.round(200 * Math.pow(raw, 1.35));
 
-    if (ratio <= 1.05) tier = "bullseye";
-    else if (ratio <= 1.25) tier = "close";
-    else if (ratio <= 2.0) tier = "warm";
+    if (score >= 180) tier = "bullseye";
+    else if (score >= 140) tier = "close";
+    else if (score >= 95) tier = "warm";
+    else if (score >= 45) tier = "cool";
   }
 
   return res.status(200).json({

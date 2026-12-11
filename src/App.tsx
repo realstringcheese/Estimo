@@ -26,7 +26,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undef
 const supabase =
   supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
-type Tier = "bullseye" | "close" | "warm" | "far";
+type Tier = "bullseye" | "close" | "warm" | "cool" | "far";
 type GameMode = "daily" | "freeplay";
 
 interface Question {
@@ -78,8 +78,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#22d3ee",
     hex2: "#3b82f6",
     promptText: "text-cyan-50",
-    cardClass: "border-cyan-400/35 bg-cyan-950/35",
-    pillClass: "bg-cyan-400/15 text-cyan-300 border-cyan-400/30",
+    cardClass: "border-cyan-400/40 bg-cyan-950/35",
+    pillClass: "bg-cyan-400/15 text-cyan-300 border-cyan-400/35",
     btnClass: "bg-cyan-400 hover:bg-cyan-300 text-slate-950",
   },
   {
@@ -87,8 +87,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#a78bfa",
     hex2: "#ec4899",
     promptText: "text-violet-50",
-    cardClass: "border-violet-400/35 bg-violet-950/35",
-    pillClass: "bg-violet-400/15 text-violet-300 border-violet-400/30",
+    cardClass: "border-violet-400/40 bg-violet-950/35",
+    pillClass: "bg-violet-400/15 text-violet-300 border-violet-400/35",
     btnClass: "bg-violet-400 hover:bg-violet-300 text-slate-950",
   },
   {
@@ -96,8 +96,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#fb7185",
     hex2: "#f97316",
     promptText: "text-rose-50",
-    cardClass: "border-rose-400/35 bg-rose-950/35",
-    pillClass: "bg-rose-400/15 text-rose-300 border-rose-400/30",
+    cardClass: "border-rose-400/40 bg-rose-950/35",
+    pillClass: "bg-rose-400/15 text-rose-300 border-rose-400/35",
     btnClass: "bg-rose-400 hover:bg-rose-300 text-slate-950",
   },
   {
@@ -105,8 +105,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#fbbf24",
     hex2: "#f59e0b",
     promptText: "text-amber-50",
-    cardClass: "border-amber-400/35 bg-amber-950/35",
-    pillClass: "bg-amber-400/15 text-amber-300 border-amber-400/30",
+    cardClass: "border-amber-400/40 bg-amber-950/35",
+    pillClass: "bg-amber-400/15 text-amber-300 border-amber-400/35",
     btnClass: "bg-amber-400 hover:bg-amber-300 text-slate-950",
   },
   {
@@ -114,8 +114,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#34d399",
     hex2: "#14b8a6",
     promptText: "text-emerald-50",
-    cardClass: "border-emerald-400/35 bg-emerald-950/35",
-    pillClass: "bg-emerald-400/15 text-emerald-300 border-emerald-400/30",
+    cardClass: "border-emerald-400/40 bg-emerald-950/35",
+    pillClass: "bg-emerald-400/15 text-emerald-300 border-emerald-400/35",
     btnClass: "bg-emerald-400 hover:bg-emerald-300 text-slate-950",
   },
   {
@@ -123,8 +123,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#e879f9",
     hex2: "#8b5cf6",
     promptText: "text-fuchsia-50",
-    cardClass: "border-fuchsia-400/35 bg-fuchsia-950/35",
-    pillClass: "bg-fuchsia-400/15 text-fuchsia-300 border-fuchsia-400/30",
+    cardClass: "border-fuchsia-400/40 bg-fuchsia-950/35",
+    pillClass: "bg-fuchsia-400/15 text-fuchsia-300 border-fuchsia-400/35",
     btnClass: "bg-fuchsia-400 hover:bg-fuchsia-300 text-slate-950",
   },
   {
@@ -132,8 +132,8 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#38bdf8",
     hex2: "#6366f1",
     promptText: "text-sky-50",
-    cardClass: "border-sky-400/35 bg-sky-950/35",
-    pillClass: "bg-sky-400/15 text-sky-300 border-sky-400/30",
+    cardClass: "border-sky-400/40 bg-sky-950/35",
+    pillClass: "bg-sky-400/15 text-sky-300 border-sky-400/35",
     btnClass: "bg-sky-400 hover:bg-sky-300 text-slate-950",
   },
   {
@@ -141,38 +141,39 @@ const ROUND_PALETTES: RoundPalette[] = [
     hex: "#a3e635",
     hex2: "#10b981",
     promptText: "text-lime-50",
-    cardClass: "border-lime-400/35 bg-lime-950/35",
-    pillClass: "bg-lime-400/15 text-lime-300 border-lime-400/30",
+    cardClass: "border-lime-400/40 bg-lime-950/35",
+    pillClass: "bg-lime-400/15 text-lime-300 border-lime-400/35",
     btnClass: "bg-lime-400 hover:bg-lime-300 text-slate-950",
   },
 ];
 
 const TIER_META: Record<
   Tier,
-  { label: string; emoji: string; badge: string; dotColor: string }
+  { label: string; badge: string; dotColor: string }
 > = {
   bullseye: {
-    label: "BULLSEYE!",
-    emoji: "🎯",
+    label: "BULLSEYE",
     badge: "bg-emerald-400/20 text-emerald-300 border-emerald-400/50",
     dotColor: "#34d399",
   },
   close: {
-    label: "SOLID!",
-    emoji: "🟢",
-    badge: "bg-green-400/20 text-green-300 border-green-400/40",
+    label: "GREAT GUESS",
+    badge: "bg-green-400/20 text-green-300 border-green-400/45",
     dotColor: "#4ade80",
   },
   warm: {
-    label: "WARM",
-    emoji: "🟡",
-    badge: "bg-amber-400/20 text-amber-300 border-amber-400/40",
+    label: "SOLID",
+    badge: "bg-amber-400/20 text-amber-300 border-amber-400/45",
     dotColor: "#fbbf24",
+  },
+  cool: {
+    label: "A BIT OFF",
+    badge: "bg-orange-400/20 text-orange-300 border-orange-400/45",
+    dotColor: "#fb923c",
   },
   far: {
     label: "WAY OFF",
-    emoji: "🔴",
-    badge: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+    badge: "bg-rose-500/20 text-rose-300 border-rose-500/45",
     dotColor: "#f43f5e",
   },
 };
@@ -233,7 +234,7 @@ function ScoreMeter({
   score,
   max,
   label = "Accuracy Meter",
-  heightClass = "h-5",
+  heightClass = "h-6",
 }: {
   score: number;
   max: number;
@@ -265,17 +266,17 @@ function ScoreMeter({
       : Math.round(45 + ((ratio - 0.5) / 0.5) * 101);
 
   const barColor = `hsl(${hue}, 90%, 54%)`;
-  const barGlow = `hsl(${hue}, 95%, 62%)`;
+  const barGlow = `hsl(${hue}, 95%, 64%)`;
 
   return (
-    <div className="w-full space-y-2">
+    <div className="w-full space-y-2.5">
       <div className="flex items-end justify-between">
-        <span className="text-xs font-bold uppercase tracking-widest text-slate-400">
+        <span className="text-sm font-extrabold uppercase tracking-wider text-slate-300">
           {label}
         </span>
-        <span className="text-2xl font-black tabular-nums" style={{ color: barGlow }}>
+        <span className="text-3xl font-black tabular-nums" style={{ color: barGlow }}>
           {current.toLocaleString("en-US")}
-          <span className="text-sm font-bold text-slate-500">
+          <span className="text-base font-bold text-slate-400">
             {" "}
             / {max.toLocaleString("en-US")}
           </span>
@@ -283,7 +284,7 @@ function ScoreMeter({
       </div>
 
       <div
-        className={`relative w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/90 p-1 ${heightClass}`}
+        className={`relative w-full overflow-hidden rounded-full border border-white/15 bg-slate-950/90 p-1 ${heightClass}`}
       >
         <div className="pointer-events-none absolute inset-y-0 left-1/4 w-px bg-white/10" />
         <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-white/10" />
@@ -298,14 +299,14 @@ function ScoreMeter({
           }}
         >
           {pct > 3 && (
-            <div className="absolute right-0 top-1/2 h-3 w-3 -translate-y-1/2 translate-x-1/2 rounded-full bg-white shadow-[0_0_10px_#fff]" />
+            <div className="absolute right-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 translate-x-1/2 rounded-full bg-white shadow-[0_0_12px_#fff]" />
           )}
         </div>
       </div>
 
-      <div className="flex justify-between text-[10px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="flex justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>Cold</span>
-        <span>Warm</span>
+        <span>Solid</span>
         <span>Locked In</span>
       </div>
     </div>
@@ -320,7 +321,7 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
         left: `${6 + ((idx * 17) % 86)}%`,
         delay: idx * 0.9,
         duration: 14 + (idx % 5) * 3,
-        size: idx % 3 === 0 ? "text-2xl" : "text-lg",
+        size: idx % 3 === 0 ? "text-3xl" : "text-xl",
       })),
     []
   );
@@ -392,10 +393,6 @@ export default function App() {
   const [mode, setMode] = useState<GameMode>("daily");
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
   const [freeplayQuestions, setFreeplayQuestions] = useState<Question[]>([]);
-  const [freeplaySeenCount, setFreeplaySeenCount] = useState<number>(() =>
-    getSeenFreeplayIds().length
-  );
-  const [freeplayPoolTotal, setFreeplayPoolTotal] = useState<number>(50);
   const [freeplayRunId, setFreeplayRunId] = useState(0);
 
   const [loading, setLoading] = useState(true);
@@ -497,7 +494,6 @@ export default function App() {
       }
       const data = (await resp.json()) as {
         resetPool: boolean;
-        totalPool: number;
         questions: Question[];
       };
 
@@ -507,8 +503,6 @@ export default function App() {
         : Array.from(new Set([...currentSeen, ...newIds]));
 
       saveSeenFreeplayIds(updatedSeen);
-      setFreeplaySeenCount(updatedSeen.length);
-      setFreeplayPoolTotal(data.totalPool);
       setFreeplayQuestions(data.questions);
       setFreeplayRunId((r) => r + 1);
       setMode("freeplay");
@@ -586,7 +580,9 @@ export default function App() {
       setResults((prev) => [...prev, res]);
       setPhase("reveal");
 
-      if (!muted) playRevealSound(res.tier);
+      if (!muted) {
+        playRevealSound(res.tier === "cool" ? "warm" : res.tier);
+      }
       if (res.tier === "bullseye" || res.score >= 180) {
         confetti({
           particleCount: res.tier === "bullseye" ? 75 : 40,
@@ -650,10 +646,10 @@ export default function App() {
 
   function copyShare() {
     if (!stats) return;
-    const emojis = results.map((r) => TIER_META[r.tier].emoji).join(" ");
+    const roundList = results.map((r) => r.score).join(" · ");
     const tag =
       mode === "freeplay" ? "Freeplay" : `#${puzzle?.puzzle_number ?? 1}`;
-    const text = `${GAME_NAME} ${tag} — ${stats.total_score} / 1,000 ⚡\n${emojis}`;
+    const text = `${GAME_NAME} ${tag} — ${stats.total_score} / 1,000\n${roundList}`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -676,9 +672,9 @@ export default function App() {
         <motion.div
           animate={{ opacity: [0.4, 1, 0.4] }}
           transition={{ duration: 1.4, repeat: Infinity }}
-          className="relative z-10 text-sm font-bold uppercase tracking-widest"
+          className="relative z-10 text-base font-bold uppercase tracking-widest"
         >
-          Loading Today&apos;s Challenge...
+          Loading Challenge...
         </motion.div>
       </div>
     );
@@ -686,7 +682,7 @@ export default function App() {
 
   if (loadError || !puzzle || puzzle.questions.length === 0) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center bg-[#070918] px-4 text-center text-slate-300">
+      <div className="relative flex min-h-screen items-center justify-center bg-[#070918] px-4 text-center text-base text-slate-300">
         <BackgroundLayer accent1="#fb7185" accent2="#a78bfa" />
         <div className="relative z-10 rounded-2xl border border-white/10 bg-slate-900/80 p-6 backdrop-blur-xl">
           {loadError ?? "No puzzle found in api/_puzzles.js."}
@@ -703,68 +699,65 @@ export default function App() {
     <div className="relative min-h-screen overflow-hidden text-white">
       <BackgroundLayer accent1={activeTheme.hex} accent2={activeTheme.hex2} />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-lg flex-col px-4 py-6">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-xl flex-col px-4 py-6">
         {/* Header */}
         <header className="flex items-center justify-between border-b border-white/10 pb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-2xl font-black tracking-tight text-transparent">
+            <div className="flex items-center gap-2.5">
+              <h1 className="bg-gradient-to-r from-white to-slate-300 bg-clip-text text-2xl font-black tracking-tight text-transparent sm:text-3xl">
                 {GAME_NAME}
               </h1>
               <span
-                className={`rounded-lg border px-2 py-0.5 text-xs font-extrabold ${activeTheme.pillClass}`}
+                className={`rounded-lg border px-2.5 py-0.5 text-sm font-extrabold ${activeTheme.pillClass}`}
               >
-                {mode === "freeplay"
-                  ? `Freeplay`
-                  : `#${puzzle.puzzle_number}`}
+                {mode === "freeplay" ? "Freeplay" : `#${puzzle.puzzle_number}`}
               </span>
             </div>
-            <p className="mt-0.5 text-xs font-medium text-slate-400">
+            <p className="mt-0.5 text-sm font-medium text-slate-400">
               {mode === "freeplay"
-                ? `${freeplaySeenCount} / ${freeplayPoolTotal} questions seen`
+                ? "Random Shuffle"
                 : puzzle.theme ?? "Daily Challenge"}
             </p>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Mode Switcher */}
-            <div className="flex rounded-xl border border-white/10 bg-slate-900/70 p-0.5 text-xs font-bold backdrop-blur-md">
+            <div className="flex rounded-xl border border-white/10 bg-slate-900/70 p-1 text-sm font-bold backdrop-blur-md">
               <button
                 onClick={switchToDaily}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
                   mode === "daily"
                     ? "bg-white text-slate-950"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                <Calendar size={12} /> Daily
+                <Calendar size={14} /> Daily
               </button>
               <button
                 onClick={startFreeplay}
                 disabled={startingFreeplay}
-                className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition ${
                   mode === "freeplay"
                     ? "bg-violet-400 text-slate-950"
                     : "text-slate-400 hover:text-white"
                 }`}
               >
-                <InfinityIcon size={13} /> Freeplay
+                <InfinityIcon size={15} /> Freeplay
               </button>
             </div>
 
             <button
               onClick={() => setMuted((m) => !m)}
-              className="rounded-xl border border-white/10 bg-slate-900/70 p-2 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
+              className="rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
               aria-label="Toggle sound"
             >
-              {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+              {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
             </button>
           </div>
         </header>
 
         {/* Round Dots */}
         {phase !== "start" && activeQuestions.length > 0 && (
-          <div className="mt-3 flex items-center justify-center gap-2">
+          <div className="mt-4 flex items-center justify-center gap-2.5">
             {activeQuestions.map((q, idx) => {
               const done = results[idx];
               const isCurrent = phase === "playing" && idx === roundIdx;
@@ -781,10 +774,10 @@ export default function App() {
                       ? TIER_META[done.tier].dotColor
                       : isCurrent
                       ? activeTheme.hex
-                      : "rgba(255,255,255,0.16)",
-                    boxShadow: isCurrent ? `0 0 10px ${activeTheme.hex}` : "none",
+                      : "rgba(255,255,255,0.18)",
+                    boxShadow: isCurrent ? `0 0 12px ${activeTheme.hex}` : "none",
                   }}
-                  className="h-2.5 w-2.5 rounded-full"
+                  className="h-3 w-3 rounded-full"
                 />
               );
             })}
@@ -801,10 +794,10 @@ export default function App() {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -20, scale: 0.96 }}
                 transition={{ type: "spring", stiffness: 240, damping: 20 }}
-                className="rounded-3xl border border-white/15 bg-slate-900/65 p-7 text-center shadow-2xl backdrop-blur-2xl"
+                className="rounded-3xl border border-white/15 bg-slate-900/65 p-8 text-center shadow-2xl backdrop-blur-2xl"
               >
-                <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-emerald-300">
-                  <Zap size={13} /> Daily Challenge
+                <div className="mx-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3.5 py-1 text-sm font-extrabold uppercase tracking-widest text-emerald-300">
+                  <Zap size={14} /> Daily Challenge
                 </div>
                 <h2 className="mt-4 text-3xl font-black tracking-tight text-white sm:text-4xl">
                   5 Prompts.{" "}
@@ -812,10 +805,10 @@ export default function App() {
                     15s Each.
                   </span>
                 </h2>
-                <p className="mt-3 text-sm leading-relaxed text-slate-300">
-                  Lock in your closest estimate before the clock runs out. Fill the
-                  meter up to <span className="font-bold text-white">200 pts</span>{" "}
-                  each round to chase{" "}
+                <p className="mt-3 text-base leading-relaxed text-slate-300">
+                  Lock in your closest estimate before time runs out. Score up to{" "}
+                  <span className="font-bold text-white">200 pts</span> each round
+                  to chase{" "}
                   <span className="font-bold text-emerald-300">1,000</span>.
                 </p>
 
@@ -824,9 +817,9 @@ export default function App() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={() => setPhase("playing")}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-lg font-black text-slate-950 shadow-lg shadow-emerald-500/25 transition"
                   >
-                    <Sparkles size={18} /> Play Daily #{puzzle.puzzle_number}
+                    <Sparkles size={19} /> Play Daily #{puzzle.puzzle_number}
                   </motion.button>
 
                   <motion.button
@@ -834,12 +827,10 @@ export default function App() {
                     whileTap={{ scale: 0.96 }}
                     disabled={startingFreeplay}
                     onClick={startFreeplay}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/15 py-3.5 text-sm font-extrabold text-violet-200 transition hover:bg-violet-500/25"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/15 py-4 text-base font-extrabold text-violet-100 transition hover:bg-violet-500/25"
                   >
-                    <InfinityIcon size={16} />
-                    {startingFreeplay
-                      ? "Shuffling 5 Questions..."
-                      : `Play Freeplay (${freeplayPoolTotal - freeplaySeenCount} unseen left)`}
+                    <InfinityIcon size={18} />
+                    {startingFreeplay ? "Shuffling Questions..." : "Play Freeplay"}
                   </motion.button>
                 </div>
               </motion.div>
@@ -855,9 +846,9 @@ export default function App() {
                 className="space-y-5"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider">
+                  <div className="flex items-center justify-between text-sm font-extrabold uppercase tracking-wider">
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 ${activeTheme.pillClass}`}
+                      className={`rounded-full border px-3 py-0.5 ${activeTheme.pillClass}`}
                     >
                       Prompt {roundIdx + 1} of {activeQuestions.length}
                     </span>
@@ -869,7 +860,7 @@ export default function App() {
                         duration: 0.4,
                         repeat: timeLeft <= 3 ? Infinity : 0,
                       }}
-                      className={`text-sm font-black tabular-nums ${
+                      className={`text-base font-black tabular-nums ${
                         timeLeft <= 3
                           ? "text-rose-400"
                           : timeLeft <= 6
@@ -881,7 +872,7 @@ export default function App() {
                     </motion.span>
                   </div>
 
-                  <div className="h-3 w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/80 p-0.5">
+                  <div className="h-3.5 w-full overflow-hidden rounded-full border border-white/10 bg-slate-950/80 p-0.5">
                     <div
                       className="h-full rounded-full transition-all duration-100"
                       style={{
@@ -901,6 +892,7 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Colored Prompt Box with BIG Unit Badge Underneath */}
                 <motion.div
                   animate={
                     timeLeft <= 3 ? { x: [-1.5, 1.5, -1.5, 0] } : { x: 0 }
@@ -912,19 +904,32 @@ export default function App() {
                   style={{
                     boxShadow: `0 18px 50px -18px ${activeTheme.hex}55`,
                   }}
-                  className={`rounded-3xl border-2 p-7 backdrop-blur-2xl ${activeTheme.cardClass}`}
+                  className={`rounded-3xl border-2 p-7 text-center backdrop-blur-2xl ${activeTheme.cardClass}`}
                 >
                   <h2
-                    className={`text-center text-xl font-extrabold leading-snug sm:text-2xl ${activeTheme.promptText}`}
+                    className={`text-2xl font-extrabold leading-snug sm:text-3xl ${activeTheme.promptText}`}
                   >
                     {currentQuestion.prompt}
                   </h2>
+
+                  {currentQuestion.unit && (
+                    <div className="mt-5 flex justify-center">
+                      <span
+                        style={{
+                          borderColor: `${activeTheme.hex}66`,
+                          color: activeTheme.hex,
+                        }}
+                        className="rounded-xl border-2 bg-slate-950/65 px-4 py-1.5 text-base font-black uppercase tracking-widest sm:text-lg"
+                      >
+                        Answer in {currentQuestion.unit}
+                      </span>
+                    </div>
+                  )}
                 </motion.div>
 
                 <NumInput
                   digits={digits}
                   onChangeDigits={setDigits}
-                  unit={currentQuestion.unit}
                   accentHex={activeTheme.hex}
                   onSubmit={() => handleSubmitGuess(false)}
                 />
@@ -934,7 +939,7 @@ export default function App() {
                   whileTap={{ scale: 0.96 }}
                   disabled={!digits || submitting}
                   onClick={() => handleSubmitGuess(false)}
-                  className={`w-full rounded-2xl py-4 text-base font-black shadow-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${activeTheme.btnClass}`}
+                  className={`w-full rounded-2xl py-4 text-lg font-black shadow-lg transition disabled:cursor-not-allowed disabled:opacity-40 ${activeTheme.btnClass}`}
                 >
                   {submitting ? "Locking in..." : "Lock Guess"}
                 </motion.button>
@@ -948,28 +953,34 @@ export default function App() {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: -20 }}
                 transition={{ type: "spring", stiffness: 260, damping: 20 }}
-                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-6 text-center shadow-2xl backdrop-blur-2xl"
+                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-7 text-center shadow-2xl backdrop-blur-2xl"
               >
                 <motion.span
                   initial={{ scale: 0.6, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.1, type: "spring", stiffness: 340 }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-black tracking-wider ${TIER_META[latestResult.tier].badge}`}
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-black tracking-wider ${TIER_META[latestResult.tier].badge}`}
                 >
-                  {TIER_META[latestResult.tier].emoji}{" "}
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{
+                      backgroundColor: TIER_META[latestResult.tier].dotColor,
+                      boxShadow: `0 0 8px ${TIER_META[latestResult.tier].dotColor}`,
+                    }}
+                  />
                   {TIER_META[latestResult.tier].label}
                 </motion.span>
 
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                  <p className="text-sm font-bold uppercase tracking-widest text-slate-400">
                     Actual Answer
                   </p>
                   <p className="mt-1 text-4xl font-black tracking-tight text-white sm:text-5xl">
                     <Odometer value={latestResult.actual} />
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-400">
+                  <p className="mt-2 text-base font-semibold text-slate-300">
                     {latestResult.unit} · You guessed{" "}
-                    <span className="font-bold text-white">
+                    <span className="font-black text-white">
                       {latestResult.guess > 0
                         ? latestResult.guess.toLocaleString("en-US")
                         : "Time out"}
@@ -986,7 +997,7 @@ export default function App() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.45 }}
-                    className="text-xs leading-relaxed text-slate-300"
+                    className="text-sm leading-relaxed text-slate-300 sm:text-base"
                   >
                     {latestResult.funFact}
                   </motion.p>
@@ -996,15 +1007,15 @@ export default function App() {
                   whileHover={{ scale: 1.015 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={handleNextRound}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-base font-black text-slate-950 shadow-lg transition hover:bg-slate-200"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-lg font-black text-slate-950 shadow-lg transition hover:bg-slate-200"
                 >
                   {roundIdx + 1 < activeQuestions.length ? (
                     <>
-                      Next Prompt <ArrowRight size={18} />
+                      Next Prompt <ArrowRight size={20} />
                     </>
                   ) : (
                     <>
-                      See Final Score <Trophy size={18} />
+                      See Final Score <Trophy size={20} />
                     </>
                   )}
                 </motion.button>
@@ -1017,18 +1028,16 @@ export default function App() {
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ type: "spring", stiffness: 240, damping: 22 }}
-                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-6 shadow-2xl backdrop-blur-2xl"
+                className="space-y-5 rounded-3xl border border-white/15 bg-slate-900/75 p-7 shadow-2xl backdrop-blur-2xl"
               >
                 <div className="text-center">
-                  <p className="text-xs font-extrabold uppercase tracking-widest text-emerald-400">
-                    {mode === "freeplay"
-                      ? `Freeplay Complete · ${freeplaySeenCount} / ${freeplayPoolTotal} Seen`
-                      : "Daily Run Complete"}
+                  <p className="text-sm font-extrabold uppercase tracking-widest text-emerald-400">
+                    {mode === "freeplay" ? "Freeplay Complete" : "Daily Run Complete"}
                   </p>
-                  <p className="mt-1 text-sm font-medium text-slate-300">
+                  <p className="mt-1 text-base font-medium text-slate-300">
                     {mode === "daily" && stats.global_avg > 0
                       ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
-                      : "Share your card or keep playing!"}
+                      : "Share your card or jump into another round!"}
                   </p>
                 </div>
 
@@ -1041,19 +1050,25 @@ export default function App() {
                   />
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {results.map((r, i) => (
                     <motion.div
                       key={r.questionId}
                       initial={{ opacity: 0, x: -16 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: 0.15 + i * 0.08 }}
-                      className="flex items-center justify-between rounded-xl border border-white/5 bg-slate-950/60 px-3.5 py-2.5 text-sm"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-slate-950/60 px-4 py-3 text-base"
                     >
-                      <span className="truncate pr-3 text-slate-200">
-                        {TIER_META[r.tier].emoji}{" "}
-                        <span className="font-bold text-slate-500">#{i + 1}</span>{" "}
-                        {r.prompt}
+                      <span className="flex items-center gap-2.5 truncate text-slate-200">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor: TIER_META[r.tier].dotColor,
+                            boxShadow: `0 0 8px ${TIER_META[r.tier].dotColor}`,
+                          }}
+                        />
+                        <span className="font-bold text-slate-500">#{i + 1}</span>
+                        <span className="truncate">{r.prompt}</span>
                       </span>
                       <span className="shrink-0 font-black text-white tabular-nums">
                         {r.score}
@@ -1067,15 +1082,15 @@ export default function App() {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.96 }}
                     onClick={copyShare}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-base font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition"
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-4 text-lg font-black text-slate-950 shadow-lg shadow-emerald-500/20 transition"
                   >
                     {copied ? (
                       <>
-                        <Check size={18} /> Copied Share Card!
+                        <Check size={20} /> Copied Share Card!
                       </>
                     ) : (
                       <>
-                        <Share2 size={18} /> Share Result
+                        <Share2 size={20} /> Share Result
                       </>
                     )}
                   </motion.button>
@@ -1086,23 +1101,19 @@ export default function App() {
                       whileTap={{ scale: 0.96 }}
                       disabled={startingFreeplay}
                       onClick={startFreeplay}
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/20 py-3.5 text-sm font-extrabold text-violet-100 transition hover:bg-violet-500/30"
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/35 bg-violet-500/20 py-4 text-base font-extrabold text-violet-100 transition hover:bg-violet-500/30"
                     >
-                      <InfinityIcon size={16} />
-                      {startingFreeplay
-                        ? "Loading Next 5..."
-                        : freeplaySeenCount >= freeplayPoolTotal
-                        ? "All 50 Played! Play Fresh Shuffle"
-                        : `Play 5 More (${freeplayPoolTotal - freeplaySeenCount} unseen left)`}
+                      <InfinityIcon size={18} />
+                      {startingFreeplay ? "Loading Next 5..." : "Play 5 More"}
                     </motion.button>
                   ) : (
                     <>
                       <button
                         onClick={startFreeplay}
                         disabled={startingFreeplay}
-                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/30 bg-violet-500/15 py-3.5 text-sm font-extrabold text-violet-200 transition hover:bg-violet-500/25"
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/30 bg-violet-500/15 py-3.5 text-base font-extrabold text-violet-200 transition hover:bg-violet-500/25"
                       >
-                        <InfinityIcon size={16} /> Try Freeplay (50 Questions)
+                        <InfinityIcon size={18} /> Try Freeplay
                       </button>
 
                       {ALLOW_REPLAY && (
