@@ -18,6 +18,8 @@ import { playRevealSound, playTone } from "./lib/sound";
 const SECONDS_PER_ROUND = 15;
 const GAME_NAME = "Estimo";
 
+const ALLOW_REPLAY = true; // Change to false before launching!
+
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 const supabase =
@@ -568,6 +570,16 @@ export default function App() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function handleReplay() {
+    if (!puzzle) return;
+    localStorage.removeItem(`estimo_done_${puzzle.puzzle_date}`);
+    setResults([]);
+    setStats(null);
+    setDigits("");
+    setRoundIdx(0);
+    setPhase("playing");
+  }
+
   if (loading) {
     return (
       <div className="relative flex min-h-screen items-center justify-center bg-[#070918] text-slate-300">
@@ -933,6 +945,14 @@ export default function App() {
                     <>
                       <Share2 size={18} /> Share Result
                     </>
+                    {ALLOW_REPLAY && (
+                <button
+                  onClick={handleReplay}
+                  className="w-full rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                >
+                  ↻ Replay (Test Mode)
+                </button>
+              )}
                   )}
                 </motion.button>
               </motion.div>
