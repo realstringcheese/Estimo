@@ -7,6 +7,7 @@ import {
   Share2,
   Check,
   ArrowRight,
+  ArrowLeft,
   Trophy,
   Sparkles,
   Zap,
@@ -17,8 +18,10 @@ import {
   Award,
   Flame,
   Target,
+  LogOut,
+  LogIn,
 } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type User as SupabaseUser } from "@supabase/supabase-js";
 import { NumInput } from "./components/NumInput";
 import { playRevealSound, playTone } from "./lib/sound";
 
@@ -118,27 +121,27 @@ const TOPIC_PERSONALITIES: Record<
   },
   Sports: {
     title: "Stat Sheet Sniper",
-    desc: "Courts, stadiums, and game specs—you read the numbers down to the inch.",
+    desc: "Courts, pitches, and league specs—you read the numbers down to the inch.",
     hex: "#fb923c",
   },
   "Pop Culture": {
     title: "Main Character",
-    desc: "Movies, gaming, music, and internet scale—you stay locked into the feed.",
+    desc: "Books, music, gaming, and internet scale—you stay locked into the feed.",
     hex: "#e879f9",
   },
   "Science & Space": {
     title: "Mad Scientist",
-    desc: "From tiny biology to cosmic distances, your brain runs on pure scientific intuition.",
+    desc: "From microbes to planets, your brain runs on pure cosmic intuition.",
     hex: "#a78bfa",
   },
   "Food & Everyday": {
     title: "Street-Smart Savant",
-    desc: "Fast food counters, board games, and everyday details—nothing gets past your radar.",
+    desc: "Ingredients, games, and everyday oddities—nothing gets past your radar.",
     hex: "#fbbf24",
   },
   "History & Structures": {
     title: "Master Architect",
-    desc: "Skyscrapers, monuments, and historic feats—you always nail the blueprint.",
+    desc: "Towers, palaces, and historic feats—you always nail the blueprint.",
     hex: "#38bdf8",
   },
 };
@@ -269,8 +272,17 @@ function loadProfile(): UserProfile {
   }
 }
 
-function saveProfile(profile: UserProfile) {
+function saveLocalProfile(profile: UserProfile) {
   localStorage.setItem("estimo_profile_v1", JSON.stringify(profile));
+}
+
+async function saveCloudProfile(userId: string, profile: UserProfile) {
+  if (!supabase) return;
+  await supabase.from("user_profiles").upsert({
+    id: userId,
+    profile_data: profile,
+    updated_at: new Date().toISOString(),
+  });
 }
 
 function getSeenFreeplayIds(): number[] {
@@ -334,7 +346,6 @@ function analyzeProfile(profile: UserProfile) {
     sortedTopics.reduce((acc, t) => acc + t.avg * t.count, 0) /
     Math.max(1, profile.totalQuestions);
 
-  // Special elite title if crushing everything
   if (overallQAvg >= 165 && sortedTopics.length >= 3) {
     return {
       sortedTopics,
@@ -346,7 +357,6 @@ function analyzeProfile(profile: UserProfile) {
     };
   }
 
-  // Balanced title if 3+ topics are super close and solid
   if (
     sortedTopics.length >= 3 &&
     weakest &&
@@ -561,10 +571,12 @@ function BackgroundLayer({ accent1, accent2 }: { accent1: string; accent2: strin
 
 function ProfileModal({
   profile,
+  user,
   onClose,
   onReset,
 }: {
   profile: UserProfile;
+  user: SupabaseUser | null;
   onClose: () => void;
   onReset: () => void;
 }) {
@@ -573,6 +585,67 @@ function ProfileModal({
     profile.gamesPlayed > 0
       ? Math.round(profile.totalGameScore / profile.gamesPlayed)
       : 0;
+
+  const [view, setView] = useState<"stats" | "auth">("stats");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState<{ type: "err" | "ok"; text: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (user) setView("stats");
+  }, [user]);
+
+  async function handleGoogleAuth() {
+    if (!supabase) return;
+    setAuthBusy(true);
+    setAuthMsg(null);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) {
+      setAuthMsg({ type: "err", text: error.message });
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleEmailAuth(e: React.FormEvent) {
+    e.preventDefault();
+    if (!supabase || !email || !password) return;
+    setAuthBusy(true);
+    setAuthMsg(null);
+
+    if (authMode === "signin") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setAuthMsg({ type: "err", text: error.message });
+      } else {
+        setView("stats");
+      }
+    } else {
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        setAuthMsg({ type: "err", text: error.message });
+      } else if (!data.session) {
+        setAuthMsg({
+          type: "ok",
+          text: "Account created! Check your email to confirm, then sign in.",
+        });
+      } else {
+        setView("stats");
+      }
+    }
+    setAuthBusy(false);
+  }
+
+  async function handleSignOut() {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+  }
 
   return (
     <motion.div
@@ -592,8 +665,23 @@ function ProfileModal({
       >
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-2.5">
-            <User className="text-emerald-400" size={22} />
-            <h2 className="text-xl font-black text-white">Your Skill Profile</h2>
+            {view === "auth" ? (
+              <button
+                onClick={() => {
+                  setView("stats");
+                  setAuthMsg(null);
+                }}
+                className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-300 hover:bg-white/10 hover:text-white"
+                aria-label="Back to profile"
+              >
+                <ArrowLeft size={16} />
+              </button>
+            ) : (
+              <User className="text-emerald-400" size={22} />
+            )}
+            <h2 className="text-xl font-black text-white">
+              {view === "auth" ? "Sign In / Sync Stats" : "Your Skill Profile"}
+            </h2>
           </div>
           <button
             onClick={onClose}
@@ -604,130 +692,280 @@ function ProfileModal({
           </button>
         </div>
 
-        {/* Earned Personality Card */}
-        <div
-          style={{
-            borderColor: `${analysis.hex}55`,
-            boxShadow: `0 16px 40px -18px ${analysis.hex}66`,
-          }}
-          className="mt-5 rounded-2xl border-2 bg-slate-950/75 p-5"
-        >
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400">
-            <Award size={15} style={{ color: analysis.hex }} />
-            <span>Your Archetype</span>
-          </div>
-          <h3
-            style={{ color: analysis.hex }}
-            className="mt-1.5 text-2xl font-black tracking-tight sm:text-3xl"
-          >
-            {analysis.title}
-          </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
-            {analysis.subtitle}
-          </p>
-          {analysis.callout && (
-            <p className="mt-3 rounded-xl bg-white/5 px-3.5 py-2 text-sm font-bold text-white">
-              {analysis.callout}
+        {view === "auth" ? (
+          <div className="mt-5 space-y-4">
+            <p className="text-sm text-slate-300">
+              Sign in to save your all-time scores, daily streak, and skill
+              archetype across every device.
             </p>
-          )}
-        </div>
 
-        {/* All-Time Stat Tiles */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
-            <p className="text-xs font-bold uppercase text-slate-400">Games</p>
-            <p className="mt-1 text-2xl font-black text-white">
-              {profile.gamesPlayed}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
-            <p className="text-xs font-bold uppercase text-slate-400">Avg Game</p>
-            <p className="mt-1 text-2xl font-black text-emerald-400">{avgGame}</p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
-            <p className="text-xs font-bold uppercase text-slate-400">Best Game</p>
-            <p className="mt-1 text-2xl font-black text-cyan-300">
-              {profile.bestGameScore}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
-            <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase text-slate-400">
-              <Target size={12} /> Bullseyes
-            </p>
-            <p className="mt-1 text-2xl font-black text-amber-300">
-              {profile.bullseyes}
-            </p>
-          </div>
-        </div>
-
-        {profile.dailyStreak > 0 && (
-          <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 py-2 text-sm font-bold text-amber-200">
-            <Flame size={16} className="text-amber-400" />
-            Daily Streak: {profile.dailyStreak}{" "}
-            {profile.dailyStreak === 1 ? "day" : "days"}
-          </div>
-        )}
-
-        {/* Topic Breakdown */}
-        <div className="mt-6">
-          <h4 className="text-xs font-extrabold uppercase tracking-widest text-slate-400">
-            Topic Breakdown (Avg / 200)
-          </h4>
-
-          {analysis.sortedTopics.length === 0 ? (
-            <p className="mt-3 rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-center text-sm text-slate-400">
-              Play a few questions to see your strongest topics!
-            </p>
-          ) : (
-            <div className="mt-3 space-y-3">
-              {analysis.sortedTopics.map((t, idx) => {
-                const pct = Math.min(100, (t.avg / 200) * 100);
-                const color = getBarColor(t.avg, 200);
-                return (
-                  <div
-                    key={t.topic}
-                    className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5"
-                  >
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-extrabold text-white">
-                        {idx === 0 && profile.totalQuestions >= 5 ? "★ " : ""}
-                        {t.topic}
-                        <span className="ml-2 text-xs font-semibold text-slate-400">
-                          ({t.count} {t.count === 1 ? "q" : "qs"})
-                        </span>
-                      </span>
-                      <span className="font-black tabular-nums" style={{ color }}>
-                        {t.avg} / 200
-                      </span>
-                    </div>
-                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${pct}%` }}
-                        transition={{ duration: 0.7, delay: idx * 0.06 }}
-                        className="h-full rounded-full"
-                        style={{
-                          backgroundColor: color,
-                          boxShadow: `0 0 10px ${color}88`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {profile.totalQuestions > 0 && (
-          <div className="mt-6 text-center">
             <button
-              onClick={onReset}
-              className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-rose-400 hover:underline"
+              type="button"
+              disabled={authBusy}
+              onClick={handleGoogleAuth}
+              className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-white py-3.5 text-base font-extrabold text-slate-950 transition hover:bg-slate-200 disabled:opacity-50"
             >
-              Reset Profile Stats
+              <svg className="h-5 w-5" viewBox="0 0 24 24">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                />
+              </svg>
+              Continue with Google
             </button>
+
+            <div className="flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-slate-500">
+              <div className="h-px flex-1 bg-white/10" />
+              <span>or</span>
+              <div className="h-px flex-1 bg-white/10" />
+            </div>
+
+            <form onSubmit={handleEmailAuth} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 text-base text-white outline-none focus:border-emerald-400"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  placeholder="6+ characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full rounded-2xl border border-white/15 bg-slate-950/80 px-4 py-3 text-base text-white outline-none focus:border-emerald-400"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="w-full rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 py-3.5 text-base font-black text-slate-950 transition hover:opacity-95 disabled:opacity-50"
+              >
+                {authBusy
+                  ? "Please wait..."
+                  : authMode === "signin"
+                  ? "Sign In with Email"
+                  : "Create Account"}
+              </button>
+            </form>
+
+            {authMsg && (
+              <p
+                className={`text-center text-sm font-semibold ${
+                  authMsg.type === "err" ? "text-rose-400" : "text-emerald-400"
+                }`}
+              >
+                {authMsg.text}
+              </p>
+            )}
+
+            <div className="pt-1 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode((m) => (m === "signin" ? "signup" : "signin"));
+                  setAuthMsg(null);
+                }}
+                className="text-sm font-bold text-emerald-400 hover:underline"
+              >
+                {authMode === "signin"
+                  ? "Don't have an account? Create one"
+                  : "Already have an account? Sign in"}
+              </button>
+            </div>
           </div>
+        ) : (
+          <>
+            {supabase && (
+              <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/75 p-4">
+                {user ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400">
+                          Synced to Account
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-sm font-semibold text-white">
+                        {user.email}
+                      </p>
+                    </div>
+                    <button
+                      onClick={handleSignOut}
+                      className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    >
+                      <LogOut size={14} /> Sign Out
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-white">Playing as Guest</p>
+                      <p className="text-xs text-slate-400">
+                        Sign in to save stats across devices
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setView("auth")}
+                      className="flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-xs font-black text-slate-950 transition hover:bg-emerald-300"
+                    >
+                      <LogIn size={14} /> Sign In
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div
+              style={{
+                borderColor: `${analysis.hex}55`,
+                boxShadow: `0 16px 40px -18px ${analysis.hex}66`,
+              }}
+              className="mt-4 rounded-2xl border-2 bg-slate-950/75 p-5"
+            >
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-400">
+                <Award size={15} style={{ color: analysis.hex }} />
+                <span>Your Archetype</span>
+              </div>
+              <h3
+                style={{ color: analysis.hex }}
+                className="mt-1.5 text-2xl font-black tracking-tight sm:text-3xl"
+              >
+                {analysis.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+                {analysis.subtitle}
+              </p>
+              {analysis.callout && (
+                <p className="mt-3 rounded-xl bg-white/5 px-3.5 py-2 text-sm font-bold text-white">
+                  {analysis.callout}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+                <p className="text-xs font-bold uppercase text-slate-400">Games</p>
+                <p className="mt-1 text-2xl font-black text-white">
+                  {profile.gamesPlayed}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+                <p className="text-xs font-bold uppercase text-slate-400">Avg Game</p>
+                <p className="mt-1 text-2xl font-black text-emerald-400">{avgGame}</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+                <p className="text-xs font-bold uppercase text-slate-400">Best Game</p>
+                <p className="mt-1 text-2xl font-black text-cyan-300">
+                  {profile.bestGameScore}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5 text-center">
+                <p className="flex items-center justify-center gap-1 text-xs font-bold uppercase text-slate-400">
+                  <Target size={12} /> Bullseyes
+                </p>
+                <p className="mt-1 text-2xl font-black text-amber-300">
+                  {profile.bullseyes}
+                </p>
+              </div>
+            </div>
+
+            {profile.dailyStreak > 0 && (
+              <div className="mt-3 flex items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-400/10 py-2 text-sm font-bold text-amber-200">
+                <Flame size={16} className="text-amber-400" />
+                Daily Streak: {profile.dailyStreak}{" "}
+                {profile.dailyStreak === 1 ? "day" : "days"}
+              </div>
+            )}
+
+            <div className="mt-6">
+              <h4 className="text-xs font-extrabold uppercase tracking-widest text-slate-400">
+                Topic Breakdown (Avg / 200)
+              </h4>
+
+              {analysis.sortedTopics.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-white/10 bg-slate-950/50 p-4 text-center text-sm text-slate-400">
+                  Play a few questions to see your strongest topics!
+                </p>
+              ) : (
+                <div className="mt-3 space-y-3">
+                  {analysis.sortedTopics.map((t, idx) => {
+                    const pct = Math.min(100, (t.avg / 200) * 100);
+                    const color = getBarColor(t.avg, 200);
+                    return (
+                      <div
+                        key={t.topic}
+                        className="rounded-2xl border border-white/10 bg-slate-950/60 p-3.5"
+                      >
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="font-extrabold text-white">
+                            {idx === 0 && profile.totalQuestions >= 5 ? "★ " : ""}
+                            {t.topic}
+                            <span className="ml-2 text-xs font-semibold text-slate-400">
+                              ({t.count} {t.count === 1 ? "q" : "qs"})
+                            </span>
+                          </span>
+                          <span className="font-black tabular-nums" style={{ color }}>
+                            {t.avg} / 200
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-900">
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: 0.7, delay: idx * 0.06 }}
+                            className="h-full rounded-full"
+                            style={{
+                              backgroundColor: color,
+                              boxShadow: `0 0 10px ${color}88`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {profile.totalQuestions > 0 && (
+              <div className="mt-6 text-center">
+                <button
+                  onClick={onReset}
+                  className="text-xs font-semibold text-slate-500 underline-offset-4 hover:text-rose-400 hover:underline"
+                >
+                  Reset Profile Stats
+                </button>
+              </div>
+            )}
+          </>
         )}
       </motion.div>
     </motion.div>
@@ -740,6 +978,7 @@ export default function App() {
   const [freeplayQuestions, setFreeplayQuestions] = useState<Question[]>([]);
   const [freeplayRunId, setFreeplayRunId] = useState(0);
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
+  const [user, setUser] = useState<SupabaseUser | null>(null);
   const [showProfile, setShowProfile] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -774,6 +1013,44 @@ export default function App() {
         ? ROUND_PALETTES[1]
         : ROUND_PALETTES[4]
       : roundThemes[roundIdx % roundThemes.length];
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    async function syncUser(nextUser: SupabaseUser | null) {
+      setUser(nextUser);
+      if (!nextUser || !supabase) return;
+
+      const { data } = await supabase
+        .from("user_profiles")
+        .select("profile_data")
+        .eq("id", nextUser.id)
+        .maybeSingle();
+
+      if (data?.profile_data && Object.keys(data.profile_data).length > 0) {
+        const cloud = { ...DEFAULT_PROFILE, ...data.profile_data } as UserProfile;
+        setProfile(cloud);
+        saveLocalProfile(cloud);
+      } else {
+        const local = loadProfile();
+        if (local.totalQuestions > 0) {
+          await saveCloudProfile(nextUser.id, local);
+        }
+      }
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncUser(data.session?.user ?? null);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncUser(session?.user ?? null);
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -842,7 +1119,8 @@ export default function App() {
           },
         },
       };
-      saveProfile(next);
+      saveLocalProfile(next);
+      if (user) saveCloudProfile(user.id, next);
       return next;
     });
   }
@@ -874,7 +1152,8 @@ export default function App() {
         dailyStreak,
         lastDailyDate,
       };
-      saveProfile(next);
+      saveLocalProfile(next);
+      if (user) saveCloudProfile(user.id, next);
       return next;
     });
   }
@@ -1014,7 +1293,7 @@ export default function App() {
         try {
           const res = await supabase.rpc("finish_puzzle_by_date", {
             p_puzzle_date: puzzle.puzzle_date,
-            p_player_id: getPlayerId(),
+            p_player_id: user?.id ?? getPlayerId(),
             p_round_scores: roundScores,
           });
           if (!res.error && res.data) {
@@ -1070,9 +1349,12 @@ export default function App() {
     setPhase("playing");
   }
 
-  function handleResetProfile() {
+  async function handleResetProfile() {
     localStorage.removeItem("estimo_profile_v1");
     setProfile(DEFAULT_PROFILE);
+    if (user) {
+      await saveCloudProfile(user.id, DEFAULT_PROFILE);
+    }
   }
 
   if (loading) {
@@ -1110,7 +1392,6 @@ export default function App() {
       <BackgroundLayer accent1={activeTheme.hex} accent2={activeTheme.hex2} />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-xl flex-col px-4 py-6">
-        {/* Header */}
         <header className="flex items-center justify-between gap-2 border-b border-white/10 pb-4">
           <div>
             <div className="flex items-center gap-2">
@@ -1157,11 +1438,14 @@ export default function App() {
 
             <button
               onClick={() => setShowProfile(true)}
-              className="rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
+              className="relative rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-slate-300 backdrop-blur-md transition hover:border-white/25 hover:text-white"
               aria-label="Open profile"
               title="Your Skill Profile"
             >
               <User size={18} />
+              {user && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+              )}
             </button>
 
             <button
@@ -1174,7 +1458,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Round Dots */}
         {phase !== "start" && activeQuestions.length > 0 && (
           <div className="mt-4 flex items-center justify-center gap-2.5">
             {activeQuestions.map((q, idx) => {
@@ -1203,7 +1486,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Main Content */}
         <main className="flex flex-1 flex-col justify-center py-6">
           <AnimatePresence mode="wait">
             {phase === "start" && (
@@ -1316,7 +1598,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Colored Prompt Box with BIG Unit Badge Underneath */}
                 <motion.div
                   animate={
                     timeLeft <= 3 ? { x: [-1.5, 1.5, -1.5, 0] } : { x: 0 }
@@ -1461,7 +1742,7 @@ export default function App() {
                   <p className="mt-1 text-base font-medium text-slate-300">
                     {mode === "daily" && stats.global_avg > 0
                       ? `You beat ${stats.percentile}% of players today (Avg: ${stats.global_avg.toLocaleString("en-US")})`
-                      : "Share your card or check your Skill Profile!"}
+                      : "Share your card or jump into another round!"}
                   </p>
                 </div>
 
@@ -1519,13 +1800,6 @@ export default function App() {
                     )}
                   </motion.button>
 
-                  <button
-                    onClick={() => setShowProfile(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 py-3.5 text-base font-bold text-white transition hover:bg-white/10"
-                  >
-                    <User size={18} className="text-emerald-400" /> View Skill Profile
-                  </button>
-
                   {mode === "freeplay" ? (
                     <motion.button
                       whileHover={{ scale: 1.015 }}
@@ -1564,11 +1838,11 @@ export default function App() {
         </main>
       </div>
 
-      {/* Profile Modal */}
       <AnimatePresence>
         {showProfile && (
           <ProfileModal
             profile={profile}
+            user={user}
             onClose={() => setShowProfile(false)}
             onReset={handleResetProfile}
           />
